@@ -1,0 +1,1261 @@
+/* ── 流程设计器 ── */
+.pd-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 120px);
+  min-height: 640px;
+  padding: 16px 18px;
+  background: #f5f7fa;
+}
+
+/* 步骤条：设计流程 → 完成（实心云朵图标 + 灰色圆圈勾 + 连线中央箭头） */
+.pd-stepper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: #fff;
+  padding: 12px 24px;
+  border: 1px solid #e8edf3;
+  border-radius: 4px;
+  margin-bottom: 12px;
+}
+.pd-step {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.pd-step-icon {
+  display: grid;
+  place-items: center;
+  color: #b9c2cf;
+}
+.pd-step.done .pd-step-icon { color: #1a73e8; }
+.pd-step.active .pd-step-icon { color: #1f2937; }
+.pd-step-label { font-size: 14px; color: #9aa7b8; }
+.pd-step.done .pd-step-label { color: #1a73e8; font-weight: 600; }
+.pd-step.active .pd-step-label { color: #1f2937; font-weight: 600; }
+.pd-step-line {
+  position: absolute;
+  left: 30%;
+  width: 40%;
+  display: flex;
+  align-items: center;
+  transform: translateY(-50%);
+  top: 50%;
+}
+.pd-step-line-seg { flex: 1; height: 1px; background: #dfe5ec; }
+.pd-step-line-arrow { color: #b9c2cf; margin: 0 10px; flex-shrink: 0; }
+
+/* 步骤主体 */
+.pd-step-body { flex: 1; display: flex; overflow: hidden; }
+
+/* 设计器三栏：灰色外边框圈住工具栏、画布与右侧配置面板 */
+.pd-designer {
+  display: grid;
+  grid-template-columns: 1fr 280px;
+  flex: 1;
+  min-height: 0;
+  border: 2px solid #c4ccd8;
+  background: #fff;
+}
+
+/* 左侧工具栏 + 节点库 */
+.pd-left {
+  background: #fff;
+  border-right: 1px solid #e8edf3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+  gap: 6px;
+}
+.pd-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #e8edf3;
+  width: 100%;
+  align-items: center;
+}
+.pd-tool {
+  width: 40px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #5a6b82;
+  cursor: pointer;
+}
+.pd-tool:hover { background: #eef3fa; color: #1a73e8; }
+
+/* 左上角浮动工具面板（悬浮于画布，白底阴影圆角） */
+.pd-palette-float {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 20;
+  background: #fff;
+  border: 1px solid #e3e9f1;
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgba(31, 56, 88, 0.14);
+  padding: 8px 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 左侧工具栏（6 图标：抓手 / 套索 / 开始 / 结束 / 互斥网关 / 用户任务） */
+.pd-palette-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  justify-content: center;
+  align-content: start;
+}
+.pd-pal-more {
+  width: 40px;
+  height: 22px;
+  border: 0;
+  background: transparent;
+  border-radius: 4px;
+  color: #5a6b82;
+  font-size: 16px;
+  line-height: 1;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+.pd-pal-more:hover { background: #eef3fa; color: #1a73e8; }
+.pd-pal-btn {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #5a6b82;
+  cursor: pointer;
+}
+.pd-pal-btn:hover,
+.pd-pal-btn.active { background: #eef3fa; color: #1a73e8; }
+.pd-pal-btn .pd-pal-circle { width: 22px; height: 22px; }
+.pd-pal-btn .pd-circle-end { border-color: currentColor; }
+.pd-pal-task {
+  width: 30px;
+  height: 22px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+}
+.pd-palette {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-top: 6px;
+}
+.pd-palette-title { font-size: 11px; color: #8a97a8; margin-bottom: 2px; }
+.pd-palette-item {
+  width: 48px;
+  height: 48px;
+  border: 1px solid #e8edf3;
+  border-radius: 4px;
+  background: #fafbfd;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 10px;
+  color: #5a6b82;
+  cursor: grab;
+}
+.pd-palette-item:hover { border-color: #1a73e8; color: #1a73e8; }
+.pd-ico {
+  display: grid;
+  place-items: center;
+  color: #1a73e8;
+}
+
+/* 中间画布 */
+.pd-canvas-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #fff;
+}
+.pd-canvas-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-bottom: 1px solid #e8edf3;
+}
+.pd-canvas-tools { display: flex; align-items: center; gap: 2px; }
+.pd-canvas-tools button {
+  width: 30px; height: 28px;
+  display: grid; place-items: center;
+  background: transparent; border: 0;
+  color: #5a6b82; cursor: pointer; border-radius: 4px;
+}
+.pd-canvas-tools button:hover { background: #eef3fa; color: #1a73e8; }
+.pd-tool-sep { width: 1px; height: 16px; background: #e8edf3; margin: 0 4px; }
+.pd-canvas-view { display: flex; gap: 12px; }
+.pd-btn-link {
+  background: transparent; border: 0; color: #1a73e8; font-size: 13px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.pd-canvas {
+  flex: 1;
+  position: relative;
+  background-image:
+    linear-gradient(#eef1f5 1px, transparent 1px),
+    linear-gradient(90deg, #eef1f5 1px, transparent 1px);
+  background-size: 18px 18px;
+  overflow: auto;
+  user-select: none;
+}
+/* 抓手工具激活：空白处可整体拖动画布内容 */
+.pd-canvas.tool-hand { cursor: grab; }
+.pd-canvas.tool-hand.group-panning { cursor: grabbing; }
+/* 套索工具：框选矩形 */
+.pd-canvas.tool-lasso { cursor: crosshair; }
+.pd-lasso-rect {
+  position: absolute;
+  z-index: 18;
+  border: 1px dashed #1a73e8;
+  background: rgba(26, 115, 232, 0.08);
+  pointer-events: none;
+}
+/* 多选对齐工具条 */
+.pd-align-bar {
+  position: absolute;
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #e3e9f1;
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgba(31, 56, 88, 0.16);
+}
+.pd-align-bar button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #5a6b82;
+  cursor: pointer;
+}
+.pd-align-bar button:hover { background: #eef3fa; color: #1a73e8; }
+/* 套索多选选中态：蓝色描边 */
+.pd-node.selected .pd-circle,
+.pd-node.selected .pd-gateway,
+.pd-node.selected .pd-task { border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.18); }
+.pd-sim-canvas .pd-canvas.simulating {
+  /* 流程模拟开关打开后，外边框由灰色变为绿色 */
+  border-color: #34c759;
+}
+.pd-edges { position: absolute; inset: 0; pointer-events: none; }
+
+/* 节点 */
+.pd-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: grab;
+  user-select: none;
+}
+.pd-node:active { cursor: grabbing; }
+.pd-circle {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; border: 1.5px solid #1a2943;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+}
+.pd-task {
+  min-width: 72px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  background: #fff;
+  border: 1.5px solid #1a2943;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #1a2943;
+}
+.pd-task-ico {
+  width: 16px; height: 16px; border-radius: 3px;
+  background: linear-gradient(135deg, #6b7280, #1a2943);
+}
+.pd-node-label { font-size: 11px; color: #5a6b82; }
+
+/* 模拟结束标识：浮在结束节点上方 */
+.pd-node-end-badge {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 7px 0 5px;
+  border-radius: 9px;
+  background: #34c759;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(52, 199, 89, 0.35);
+}
+.pd-node.selected .pd-task,
+.pd-node.selected .pd-circle { outline: 2px solid #1a73e8; outline-offset: 2px; }
+/* 模拟已执行节点：保持黑灰色调，仅用浅灰底与加粗描边区分进度 */
+.pd-node.sim-done .pd-task,
+.pd-node.sim-done .pd-circle { border-color: #1a2943; border-width: 2px; }
+.pd-node.sim-done .pd-task { background: #f1f3f7; }
+.pd-node.sim-done .pd-circle { background: #f1f3f7; }
+.pd-node.sim-done .pd-task-ico { background: #1a2943; }
+.pd-node.sim-done .pd-gateway path { stroke: #1a2943; }
+
+/* 网关（排他网关：带 X 的菱形） */
+.pd-gateway {
+  display: block;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+}
+.pd-node.selected .pd-gateway { outline: 2px solid #1a73e8; outline-offset: 2px; }
+
+/* 结束节点：加粗深色圆 */
+.pd-circle-end { border-width: 2.5px; border-color: #1a2943; }
+
+/* 节点警示角标 */
+.pd-node-badge {
+  position: absolute;
+  top: -6px;
+  left: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f5a623;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* 连线标签与校验告警 */
+.pd-edge-label { font-size: 11px; fill: #5a6b82; }
+.pd-validate-warn { color: #f5a623; }
+
+.pd-canvas-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-top: 1px solid #e8edf3;
+  font-size: 12px;
+}
+.pd-validate { display: inline-flex; align-items: center; gap: 4px; color: #34c759; }
+.pd-canvas-brand { color: #1a73e8; font-weight: 700; letter-spacing: 1px; }
+
+/* 右侧属性面板 */
+.pd-right {
+  background: #fff;
+  border-left: 1px solid #e8edf3;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pd-prop-tabs { display: flex; border-bottom: 1px solid #e8edf3; }
+.pd-prop-tab {
+  flex: 1;
+  padding: 10px 0;
+  background: #fff;
+  border: 0;
+  font-size: 13px;
+  color: #5a6b82;
+  cursor: pointer;
+}
+.pd-prop-tab.active { color: #1a73e8; border-bottom: 2px solid #1a73e8; }
+.pd-prop-body { flex: 1; overflow-y: auto; padding: 12px; }
+.pd-prop-group {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1a2943;
+  margin: 14px 0 10px;
+  padding-left: 8px;
+  border-left: 3px solid #1a73e8;
+}
+.pd-prop-group:first-child { margin-top: 0; }
+.pd-prop-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.pd-prop-row label { font-size: 12px; color: #5a6b82; }
+.pd-prop-row .req { color: #f56c6c; margin-left: 2px; }
+.pd-prop-row input,
+.pd-prop-row select,
+.pd-prop-row textarea {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #d7dce6;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #1a2943;
+}
+.pd-prop-row textarea { height: 60px; padding: 6px 8px; resize: vertical; }
+.pd-switch-row { flex-direction: row; align-items: center; justify-content: space-between; }
+.pd-switch {
+  width: 32px; height: 18px; border-radius: 9px;
+  background: #cfd8e3; position: relative; cursor: pointer;
+}
+.pd-switch i {
+  position: absolute; left: 2px; top: 2px;
+  width: 14px; height: 14px; border-radius: 50%; background: #fff;
+}
+.pd-empty { padding: 40px 0; text-align: center; color: #8a97a8; font-size: 13px; }
+
+/* 步骤2：模拟器（左侧模拟面板已隐藏，画布占满，右侧保留 64px 留白） */
+.pd-simulator {
+  display: grid;
+  grid-template-columns: 1fr;
+  flex: 1;
+  min-height: 0;
+}
+.pd-sim-panel {
+  background: #34c759;
+  color: #fff;
+  padding: 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+.pd-sim-title { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; }
+.pd-sim-btns { display: flex; flex-direction: column; gap: 6px; }
+.pd-sim-btn {
+  width: 32px; height: 32px; border-radius: 6px;
+  background: rgba(255,255,255,0.2); border: 0; color: #fff;
+  display: grid; place-items: center; cursor: pointer;
+}
+.pd-sim-btn:hover { background: rgba(255,255,255,0.35); }
+.pd-sim-btn.active { background: #fff; color: #34c759; }
+.pd-sim-list { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.pd-sim-line { font-size: 10px; color: rgba(255,255,255,0.85); padding: 2px 4px; border-radius: 3px; }
+.pd-sim-line.active { background: rgba(255,255,255,0.25); color: #fff; }
+
+.pd-sim-canvas { background: #fff; }
+/* 模拟画布固定灰色外边框，模拟开关打开后变绿 */
+.pd-sim-canvas .pd-canvas {
+  border: 2px solid #c4ccd8;
+  margin: 4px;
+}
+
+/* 左上角：流程模拟开关 + 模拟控制按钮（开始/暂停、重置、显示日志） */
+.pd-sim-corner {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.pd-sim-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #d7dce6;
+  border-radius: 4px;
+  background: #fff;
+  color: #1a2943;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pd-sim-toggle:hover { border-color: #9ddfb5; color: #34a853; }
+.pd-sim-toggle.active {
+  background: #34c759;
+  border-color: #34c759;
+  color: #fff;
+}
+.pd-sim-corner-btns { display: flex; flex-direction: column; gap: 6px; }
+.pd-sim-corner-btn {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  border: 1px solid #d7dce6;
+  border-radius: 4px;
+  color: #5a6b82;
+  cursor: pointer;
+}
+.pd-sim-corner-btn:hover { border-color: #9ddfb5; color: #34a853; }
+.pd-sim-corner-btn.primary { background: #34c759; border-color: #34c759; color: #fff; }
+.pd-sim-corner-btn.primary:hover { background: #2db34e; color: #fff; }
+.pd-sim-corner-btn.active { background: #e8f9ee; border-color: #34c759; color: #34a853; }
+.pd-sim-switch {
+  position: relative;
+  width: 26px;
+  height: 14px;
+  border-radius: 7px;
+  background: #cfd8e3;
+  transition: background .18s ease;
+}
+.pd-sim-switch i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform .18s ease;
+}
+.pd-sim-switch.on { background: rgba(255, 255, 255, 0.45); }
+.pd-sim-switch.on i { transform: translateX(12px); background: #fff; }
+
+/* 鸟瞰图 */
+.pd-minimap {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 260px;
+  height: 168px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid #d7dce6;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(26, 41, 67, 0.12);
+  overflow: hidden;
+  z-index: 6;
+}
+.pd-minimap-svg {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  background-image:
+    linear-gradient(#f4f6f9 1px, transparent 1px),
+    linear-gradient(90deg, #f4f6f9 1px, transparent 1px);
+  background-size: 10px 10px;
+  cursor: grab;
+  touch-action: none;
+}
+.pd-minimap-svg:active { cursor: grabbing; }
+.pd-sim-controls {
+  position: absolute;
+  bottom: 16px; left: 50%;
+  transform: translateX(-50%);
+  display: flex; gap: 4px;
+  z-index: 20;
+}
+/* 现状只保留调速条：保存 / 启动 / 跳过等按钮按需求隐藏（代码保留） */
+.pd-sim-controls .pd-sim-ctrl-extra { display: none; }
+.pd-sim-ctrl {
+  width: 28px; height: 28px;
+  display: grid; place-items: center;
+  background: #fff; border: 1px solid #e8edf3;
+  border-radius: 4px; color: #5a6b82; cursor: pointer;
+}
+.pd-sim-ctrl.active { background: #34c759; color: #fff; border-color: #34c759; }
+.pd-sim-ctrl-sep { width: 1px; align-self: stretch; background: #e8edf3; margin: 0 3px; }
+.pd-sim-speed {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 4px 2px 6px;
+  background: #ededed;
+  border-radius: 4px;
+}
+.pd-sim-speed-icon {
+  display: grid;
+  place-items: center;
+  color: #1f2937;
+  margin-right: 4px;
+}
+.pd-sim-speed-btn {
+  height: 24px;
+  min-width: 24px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #1f2937;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+/* 多档箭头叠加成 >> / >>> */
+.pd-sim-speed-btn .pd-speed-arrow { margin-left: -7px; }
+.pd-sim-speed-btn .pd-speed-arrow:first-child { margin-left: 0; }
+.pd-sim-speed-btn:hover { background: rgba(47, 206, 122, 0.18); }
+.pd-sim-speed-btn.active { background: #2fce7a; color: #fff; }
+
+/* 底部按钮 */
+.pd-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #fff;
+  border-top: 1px solid #e8edf3;
+}
+.pd-btn-plain {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 6px 16px;
+  background: #fff; border: 1px solid #d7dce6;
+  border-radius: 4px; color: #5a6b82; font-size: 13px;
+  cursor: pointer;
+}
+.pd-btn-plain:disabled { opacity: 0.5; cursor: not-allowed; }
+.pd-btn-primary {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 6px 16px;
+  background: #1a73e8; border: 1px solid #1a73e8;
+  border-radius: 4px; color: #fff; font-size: 13px;
+  cursor: pointer;
+}
+.pd-btn-primary:hover { background: #0f63f4; }
+
+/* Toast */
+.pd-toast {
+  position: fixed;
+  top: 80px; left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  background: rgba(26, 41, 67, 0.9);
+  color: #fff;
+  font-size: 13px;
+  border-radius: 4px;
+  z-index: 9999;
+}
+
+/* ── 人员配置 ── */
+.pd-prop-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1a2943;
+  margin: 14px 0 10px;
+  padding-left: 8px;
+  border-left: 3px solid #1a73e8;
+}
+.pd-prop-group-title { display: inline-flex; align-items: center; gap: 5px; }
+.pd-prop-caret { color: #8a97a8; flex: 0 0 auto; }
+/* 连接线配置：分组标题后的提示 / 图钉小图标 */
+.pd-prop-title-icon { color: #1a2943; flex: 0 0 auto; }
+/* 连接线配置：基本配置与流转条件之间的淡灰分隔线 */
+.pd-prop-group-head-separated { border-top: 1px solid #edf0f5; padding-top: 12px; margin-top: 16px; }
+/* 连接线可点击命中层（透明加粗描边，仅设计画布使用） */
+.pd-edge-hit, .pd-edge-label-hit { cursor: pointer; }
+
+.pd-personnel-btn {
+  display: inline-block;
+  padding: 5px 16px;
+  background: #1a73e8;
+  color: #fff;
+  border: 0;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+.pd-personnel-btn:hover { background: #0f63f4; }
+
+.pd-personnel-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+.pd-personnel-table th,
+.pd-personnel-table td {
+  border: 1px solid #e3e9f2;
+  padding: 6px 8px;
+  text-align: center;
+  color: #1a2943;
+}
+.pd-personnel-table th { background: #f5f8fc; font-weight: 600; }
+.pd-personnel-empty { color: #8a97a8; }
+
+/* 人员配置弹窗 */
+.pd-modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+.pd-personnel-modal {
+  width: 760px;
+  max-width: calc(100vw - 48px);
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.18);
+  display: flex;
+  flex-direction: column;
+}
+.pd-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid #eef1f6;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1a2943;
+}
+.pd-modal-close {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: #8a97a8;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border-radius: 4px;
+}
+.pd-modal-close:hover { color: #1a2943; background: #f0f3f8; }
+.pd-modal-body { padding: 16px 20px; }
+
+.pd-personnel-edit-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pd-personnel-edit-table th,
+.pd-personnel-edit-table td {
+  border: 1px solid #e8edf3;
+  padding: 8px 10px;
+  text-align: center;
+  color: #1a2943;
+}
+.pd-personnel-edit-table th { font-weight: 600; background: #f5f8fc; }
+.pd-personnel-edit-table .pd-col-op { width: 56px; padding: 8px 4px; }
+.pd-add-row-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #1a73e8;
+  color: #fff;
+  border: 0;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+.pd-add-row-btn:hover { background: #0f63f4; }
+.pd-del-row-btn {
+  background: transparent;
+  border: 0;
+  color: #f56c6c;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+}
+.pd-del-row-btn:hover { color: #d93025; }
+.pd-personnel-edit-table select {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #d7dce6;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #1a2943;
+  background: #fff;
+}
+.pd-personnel-tip { margin: 10px 0 0; font-size: 12px; color: #8a97a8; }
+
+.pd-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid #eef1f6;
+}
+
+/* ------------------------- 拖入节点 / 连接线 / 删除节点 ------------------------- */
+/* 可拖入画布的节点图标 */
+.pd-pal-btn[draggable='true'] { cursor: grab; }
+.pd-pal-btn[draggable='true']:active { cursor: grabbing; }
+
+/* 连线模式：画布与节点提示 */
+.pd-canvas.connecting .pd-node { cursor: crosshair; }
+.pd-canvas.connecting .pd-node:hover::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border: 1.5px dashed #1a73e8;
+  border-radius: 4px;
+  pointer-events: none;
+}
+.pd-node.connect-from { outline: 2px dashed #1a73e8; outline-offset: 4px; }
+
+/* 拖入节点左上角的红色角标：元素缺少连接（建立连接线后消失） */
+.pd-node-x {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #e5484d;
+  color: #fff;
+  border: 2px solid #fff;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  z-index: 6;
+  box-shadow: 0 1px 4px rgba(229, 72, 77, 0.4);
+}
+
+/* 拖入节点右侧的浮动操作条：新增连接线 / 删除节点 */
+.pd-node-actions {
+  position: absolute;
+  display: flex;
+  gap: 2px;
+  background: #fff;
+  border: 1px solid #d8dfe9;
+  border-radius: 6px;
+  padding: 4px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.14);
+  z-index: 30;
+}
+.pd-node-actions button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: #1f2937;
+  padding: 0;
+}
+.pd-node-actions button:hover { background: #f1f5f9; color: #1a73e8; }
+.pd-node-actions button.active { background: #e8f1ff; color: #1a73e8; }
+.pd-node-actions-sep {
+  width: 1px;
+  height: 18px;
+  align-self: center;
+  background: #e3e8f0;
+  margin: 0 2px;
+}
+/* 追加节点按钮内的迷你节点图形，与画布节点保持一致的视觉语言 */
+.pd-append-ico { display: block; }
+.pd-append-ico-task {
+  width: 14px;
+  height: 10px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+}
+.pd-append-ico-gateway {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.pd-append-ico-end {
+  width: 12px;
+  height: 12px;
+  border: 3px solid currentColor;
+  border-radius: 50%;
+}
+
+/* ------------------------- 开始节点配置：基本配置 + 表单配置 ------------------------- */
+.pd-prop-row-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.pd-prop-row-inline label {
+  flex: 0 0 76px;
+  font-size: 12px;
+  color: #5a6b82;
+  text-align: right;
+}
+.pd-prop-row-inline .req { color: #f56c6c; margin-right: 2px; }
+.pd-prop-row-inline input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #d7dce6;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #1a2943;
+  background: #fff;
+}
+.pd-prop-row-inline input::placeholder { color: #b9c2cf; }
+.pd-formkey-wrap { position: relative; flex: 1; display: flex; min-width: 0; }
+.pd-formkey-wrap input { width: 100%; padding-right: 26px; }
+.pd-formkey-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #b9c2cf;
+  cursor: pointer;
+}
+.pd-field-perm-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+.pd-field-perm-table th,
+.pd-field-perm-table td {
+  border: 1px solid #e8edf3;
+  padding: 7px 6px;
+  text-align: center;
+  color: #1a2943;
+}
+.pd-field-perm-table th { font-weight: 600; background: #f5f8fc; }
+.pd-field-perm-table td:first-child { text-align: left; padding-left: 10px; white-space: nowrap; }
+.pd-field-perm-table input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  accent-color: #1677ff;
+  cursor: pointer;
+}
+.pd-prop-row-inline select {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #d7dce6;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #1a2943;
+  background: #fff;
+}
+
+/* ------------------------- 导入xml / 查看xml 抽屉 ------------------------- */
+.pd-drawer-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 100;
+}
+.pd-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 60%;
+  min-width: 540px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -4px 0 16px rgba(15, 23, 42, 0.15);
+}
+.pd-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1a2943;
+  border-bottom: 1px solid #e8edf3;
+}
+.pd-drawer-close {
+  background: transparent;
+  border: 0;
+  padding: 4px;
+  cursor: pointer;
+  color: #8a97a8;
+  display: grid;
+  place-items: center;
+}
+.pd-drawer-close:hover { color: #1a2943; }
+.pd-drawer-body { flex: 1; overflow: hidden; display: flex; }
+
+.pd-xml-gutter {
+  flex: 0 0 44px;
+  padding: 12px 10px 12px 0;
+  text-align: right;
+  color: #b9c2cf;
+  font-family: 'SFMono-Regular', Consolas, 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 22px;
+  background: #fafbfc;
+  border-right: 1px solid #e8edf3;
+  overflow: hidden;
+}
+.pd-xml-textarea {
+  flex: 1;
+  border: 0;
+  outline: none;
+  resize: none;
+  padding: 12px 16px;
+  font-family: 'SFMono-Regular', Consolas, 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 22px;
+  color: #1a2943;
+}
+.pd-xml-textarea::placeholder { color: #b9c2cf; }
+
+.pd-xml-code { flex: 1; display: flex; min-width: 0; overflow: auto; }
+.pd-xml-pre {
+  flex: 1;
+  margin: 0;
+  padding: 12px 16px;
+  font-family: 'SFMono-Regular', Consolas, 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 22px;
+  color: #1a2943;
+  white-space: pre;
+}
+.tok-tag { color: #1a73e8; }
+.tok-attr { color: #7c3aed; }
+.tok-str { color: #d4380d; }
+.pd-xml-minimap {
+  flex: 0 0 64px;
+  border-left: 1px solid #e8edf3;
+  background: #fafbfc;
+  padding: 10px 6px;
+  overflow: hidden;
+}
+.pd-xml-minimap i {
+  display: block;
+  height: 2px;
+  margin-bottom: 2px;
+  background: #c9d4e2;
+  border-radius: 1px;
+}
+.pd-drawer-foot {
+  display: flex;
+  gap: 16px;
+  padding: 14px 20px;
+  border-top: 1px solid #e8edf3;
+}
+.pd-drawer-foot button {
+  flex: 1;
+  height: 36px;
+  border-radius: 4px;
+  border: 0;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+.pd-btn-confirm { background: #1677ff; }
+.pd-btn-confirm:hover { background: #0f63f4; }
+.pd-btn-cancel { background: #e5484d; }
+.pd-btn-cancel:hover { background: #d93025; }
+
+/* ------------------------- 画布视图（缩放/平移） ------------------------- */
+.pd-canvas { overflow: hidden; }
+.pd-canvas-world {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+.pd-edges { overflow: visible; }
+
+/* ------------------------- 模拟画布：整体拖动平移 ------------------------- */
+.pd-canvas.sim-canvas-drag { cursor: grab; touch-action: none; }
+.pd-canvas.sim-canvas-drag.sim-panning { cursor: grabbing; }
+.pd-canvas.sim-canvas-drag .pd-node { cursor: inherit; }
+.pd-canvas.sim-canvas-drag .pd-minimap,
+.pd-canvas.sim-canvas-drag .pd-minimap * { cursor: default; }
+.pd-canvas.sim-canvas-drag .pd-minimap-svg { cursor: grab; }
+.pd-canvas.sim-canvas-drag .pd-minimap-svg:active { cursor: grabbing; }
+.pd-canvas.sim-canvas-drag .pd-sim-corner button { cursor: pointer; }
+.pd-canvas.sim-canvas-drag .pd-node-label { pointer-events: none; }
+
+/* ------------------------- 模拟启动按钮（第一节点左上角） ------------------------- */
+.pd-sim-start {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: rgba(148, 158, 172, 0.55);
+  color: #4b5563;
+  cursor: pointer;
+  z-index: 6;
+}
+.pd-sim-start:hover { background: rgba(148, 158, 172, 0.78); }
+.pd-sim-start.running { background: #2fce7a; color: #fff; }
+.pd-sim-start.running:hover { background: #28b96d; }
+
+/* ------------------------- 流转记录面板（左下角，受「显示日志」按钮控制） ------------------------- */
+/* 左上角「开始/暂停」按钮保持显示：与第一个节点左上角的启动按钮共用同一模拟状态 */
+
+.pd-sim-log {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  width: 252px;
+  display: flex;
+  flex-direction: column;
+  background: #f7f8fa;
+  border: 1px solid #e3e7ee;
+  border-radius: 4px;
+  box-shadow: 0 4px 16px rgba(26, 41, 67, 0.14);
+  overflow: hidden;
+  z-index: 8;
+  animation: pd-flow-log-in .18s ease-out;
+}
+@keyframes pd-flow-log-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.pd-sim-log-head {
+  flex: 0 0 30px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  background: #eef1f5;
+  color: #1f2937;
+  border-bottom: 1px solid #e3e7ee;
+}
+.pd-sim-log-icon { display: grid; place-items: center; color: #4b5563; }
+.pd-sim-log-title {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: #1f2937;
+}
+.pd-sim-log-close {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  cursor: pointer;
+}
+.pd-sim-log-close:hover { opacity: .7; }
+.pd-sim-log-body {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* 固定展示 8 条记录的高度（8×32 + 7×6 + 上下内边距），避免日志面板随记录增加逐渐变高 */
+  height: 314px;
+  overflow-y: auto;
+}
+.pd-sim-log-row {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #8a97a8;
+  font-size: 12px;
+  border-radius: 3px;
+}
+
+/* 流转记录条目：实心点=流程启动，空心点=经过的节点 */
+.pd-flow-log-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  background: #fff;
+  border-radius: 3px;
+  box-shadow: 0 1px 2px rgba(26, 41, 67, 0.06);
+}
+.pd-flow-log-icon {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  color: #1f2937;
+}
+/* 开始节点：细圆 */
+.pd-flow-log-icon-start {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid #9aa6b6;
+  background: #fff;
+}
+/* 结束节点：粗圆（双圈） */
+.pd-flow-log-icon-end {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 3px solid #1f2937;
+  background: #fff;
+}
+/* 用户任务节点：矩形 */
+.pd-flow-log-icon-task {
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1.5px solid #1f2937;
+  background: #fff;
+}
+/* 网关节点：菱形 */
+.pd-flow-log-icon-gateway {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid #1f2937;
+  background: #fff;
+  transform: rotate(45deg);
+}
+.pd-flow-log-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: #1f2937;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pd-flow-log-time {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: #fff;
+  border-radius: 3px;
+  padding: 1px 6px;
+}
+
+/* 流转圆点：沿节点与连线移动 */
+.pd-flow-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.18), 0 0 12px rgba(34, 197, 94, 0.6);
+  pointer-events: none;
+  z-index: 5;
+}

@@ -106,6 +106,17 @@ const SIDEBAR_MENU: NavEntry[] = [
   { type: 'divider', key: 'undetermined-requirements-divider', label: '未确定需求' },
   {
     type: 'group',
+    key: '流程管理',
+    label: '流程管理',
+    icon: Workflow,
+    items: [
+      { key: 'process-management', label: '流程设计' },
+      { key: 'process-form', label: '流程表单' },
+      { key: 'process-category', label: '流程分类' }
+    ]
+  },
+  {
+    type: 'group',
     key: 'pending-auth-supervision',
     label: '授权监管',
     icon: Shield,
@@ -114,7 +125,16 @@ const SIDEBAR_MENU: NavEntry[] = [
       { key: 'pending-data-resource-auth', label: '数据资源授权监管' }
     ]
   },
-  { type: 'link', key: 'data-management-workbench', label: '数据管理部门工作台', icon: LayoutDashboard, href: '/prototypes/data-management-workbench.html' }
+  {
+    type: 'group',
+    key: '数据管理部门',
+    label: '数据管理部门',
+    icon: LayoutDashboard,
+    items: [
+      { key: 'data-management-workbench', label: '数据管理部门工作台' },
+      { key: 'log-audit', label: '日志审计' }
+    ]
+  }
 ];
 
 /* ============================================================
@@ -216,7 +236,7 @@ async function loadSpaModuleComponent(key: string, previousKey: string | null): 
 
 interface LayoutProps {
   children: ReactNode;
-  activeMenu: 'implement-org-workbench' | 'other-entity-workbench' | 'data-management-workbench' | 'product-service-filing' | 'operation-agreement-filing' | 'implementation-plan-joint-review' | 'other-entity-filing' | 'product-registration' | 'product-security-review' | 'data-resource-catalog' | 'data-resource-auth' | 'data-resource-review' | 'data-resource-recheck' | 'product-lifecycle' | 'product-subscription-supervision' | 'subscription-order-supervision' | 'redev-data-product-supervision' | 'demand-management' | 'domain-management' | 'industry-dept-management' | 'unified-catalog-query' | 'monitoring-dashboard' | 'implementation-org-filing' | 'implementation-plan-filing' | 'operation-org-filing' | 'institution-supervision' | 'business-overview' | 'pending-implementation-org-filing' | 'pending-implementation-plan-filing' | 'pending-operation-org-filing' | 'pending-operation-agreement-filing' | 'pending-data-resource-catalog' | 'pending-data-resource-auth';
+  activeMenu: 'implement-org-workbench' | 'other-entity-workbench' | 'data-management-workbench' | 'log-audit' | 'product-service-filing' | 'operation-agreement-filing' | 'implementation-plan-joint-review' | 'other-entity-filing' | 'product-registration' | 'product-security-review' | 'data-resource-catalog' | 'data-resource-auth' | 'data-resource-review' | 'data-resource-recheck' | 'product-lifecycle' | 'product-subscription-supervision' | 'subscription-order-supervision' | 'redev-data-product-supervision' | 'demand-management' | 'domain-management' | 'industry-dept-management' | 'unified-catalog-query' | 'monitoring-dashboard' | 'implementation-org-filing' | 'implementation-plan-filing' | 'operation-org-filing' | 'institution-supervision' | 'business-overview' | 'pending-implementation-org-filing' | 'pending-implementation-plan-filing' | 'pending-operation-org-filing' | 'pending-operation-agreement-filing' | 'pending-data-resource-catalog' | 'pending-data-resource-auth' | 'process-management' | 'process-form' | 'process-category';
   breadcrumb: string;
   role: string;
   onRoleChange: (role: string) => void;
@@ -331,11 +351,13 @@ const Layout = ({ children, activeMenu, breadcrumb, role, onRoleChange, onAuthRe
     ? ''
     : (activeMenu === 'domain-management' || activeMenu === 'industry-dept-management') ? '系统管理'
       : (activeMenu === 'product-security-review' || activeMenu === 'product-registration' || activeMenu === 'data-resource-catalog' || activeMenu === 'data-resource-review' || activeMenu === 'data-resource-recheck') ? '数据产品开发管理'
-    : (activeMenu === 'implement-org-workbench' || activeMenu === 'other-entity-workbench' || activeMenu === 'data-management-workbench') ? '工作台'
+    : (activeMenu === 'implement-org-workbench' || activeMenu === 'other-entity-workbench') ? '工作台'
+      : (activeMenu === 'data-management-workbench' || activeMenu === 'log-audit') ? '数据管理部门'
         : (activeMenu === 'product-subscription-supervision' || activeMenu === 'subscription-order-supervision' || activeMenu === 'redev-data-product-supervision' || activeMenu === 'pending-data-resource-catalog' || activeMenu === 'pending-data-resource-auth') ? '授权监管'
           : (activeMenu === 'institution-supervision' || activeMenu === 'business-overview') ? '其他'
           : activeMenu === 'demand-management' ? '需求管理'
-            : '备案管理';
+            : (activeMenu === 'process-management' || activeMenu === 'process-form' || activeMenu === 'process-category') ? '流程管理'
+              : '备案管理';
 
   const toggleGroup = (groupName: string) => {
     if (sidebarCollapsed) return;

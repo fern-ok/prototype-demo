@@ -1,0 +1,304 @@
+/* 流程表单（一级菜单「流程管理」下的二级页面）样式
+ * 所有自定义类统一 pf- 前缀，避免 SPA 局部切换时与其他页面全局类名互相污染。
+ * 布局、按钮、表格、分页骨架复用 src/common/backend-list.css。 */
+
+.pf-page {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  padding: 18px;
+  min-height: calc(100vh - 116px);
+  background: var(--layout-page-bg);
+  color: var(--layout-text);
+  font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+/* ---------------- 左侧：表单分类（只读筛选） ---------------- */
+.pf-category-panel {
+  width: 224px;
+  flex: 0 0 224px;
+  background: #fff;
+  border: 1px solid #dfe5ef;
+  border-radius: 4px;
+  box-shadow: var(--layout-shadow);
+  overflow: hidden;
+}
+.pf-category-head {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-bottom: 1px solid #eef1f6;
+  color: #1f2329;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pf-category-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin: 12px 12px 6px;
+  padding: 0 9px;
+  border: 1px solid #d7dce6;
+  border-radius: 3px;
+  color: #9aa5b5;
+}
+.pf-category-search:focus-within { border-color: #3d8bff; box-shadow: 0 0 0 2px rgba(22, 119, 255, .08); }
+.pf-category-search input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #1f2329;
+  font-size: 12px;
+}
+.pf-category-search input::placeholder { color: #a8b1c1; }
+.pf-category-list { padding: 4px 0 10px; max-height: calc(100vh - 250px); overflow-y: auto; }
+.pf-category-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px 0 18px;
+  color: #4b5563;
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+.pf-category-item:hover { background: #f5f8ff; }
+.pf-category-item.active { background: #eaf2ff; color: #0f63f4; }
+.pf-category-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #0f63f4;
+}
+.pf-cat-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-cat-toggle {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: #8a95a6;
+  cursor: pointer;
+}
+.pf-cat-toggle:hover { color: #0f63f4; background: #e8f0ff; }
+.pf-cat-toggle svg { transition: transform .15s ease; }
+.pf-cat-toggle.expanded svg { transform: rotate(90deg); }
+.pf-cat-toggle-empty { cursor: default; }
+.pf-category-node { gap: 6px; }
+.pf-cat-count { flex: 0 0 auto; color: #8a95a6; font-size: 12px; }
+.pf-category-item.active .pf-cat-count { color: #0f63f4; }
+.pf-category-empty { padding: 18px 0; color: #8a95a6; font-size: 12px; text-align: center; }
+
+/* ---------------- 右侧：筛选 / 表格 / 分页 ---------------- */
+.pf-main { flex: 1; min-width: 0; }
+.pf-filter-section.filter-section {
+  /* 两个筛选项各占 1/4 行宽（约为原来 1/2），右侧留白 */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px 18px;
+  margin: 0 0 12px;
+  padding: 16px 18px 12px;
+}
+.pf-filter-section .filter-actions { padding-top: 8px; }
+
+/* 列表卡片内部顶部留白：表头不贴上边框 */
+.pf-table-section.table-section { margin: 0; padding-top: 18px; }
+.pf-table.data-table { min-width: 680px; }
+.pf-table.data-table th,
+.pf-table.data-table td { padding: 0 10px; }
+.pf-table.data-table th { font-weight: 600; }
+.pf-table .pf-index { text-align: center; }
+.pf-table .pf-name { font-weight: 400; }
+.pf-table .pf-code { color: #4b5563; font-size: 12px; }
+.pf-table .pf-category { color: #4b5563; }
+.pf-table .pf-empty { padding: 46px 16px; color: #8a95a6; text-align: center; }
+.pf-preview-btn { font-size: 12px; }
+
+.pf-pagination.pagination { flex-wrap: wrap; }
+.pf-pagination .pagination-controls { flex-wrap: wrap; }
+.pf-page-btn {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d7dce6;
+  border-radius: 4px;
+  background: #fff;
+  color: #555f70;
+  font-size: 13px;
+  cursor: pointer;
+}
+.pf-page-btn:hover:not(:disabled):not(.active) { border-color: #a8c6ff; color: #0f63f4; }
+.pf-page-btn.active { color: #fff; background: #0f63f4; border-color: #0f63f4; }
+.pf-page-btn:disabled { color: #b7beca; cursor: not-allowed; }
+.pf-page-jump { display: inline-flex; align-items: center; gap: 6px; color: #555f70; font-size: 13px; }
+.pf-page-jump .page-input { width: 42px; }
+
+/* ---------------- 弹窗：表单预览 ---------------- */
+.pf-modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 8vh 20px 32px;
+  background: rgba(0, 0, 0, .42);
+}
+.pf-modal {
+  width: 480px;
+  max-width: calc(100vw - 48px);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .18);
+  overflow: hidden;
+}
+.pf-modal-wide { width: 720px; }
+.pf-modal header {
+  height: 54px;
+  flex: 0 0 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  border-bottom: 1px solid #edf0f5;
+}
+.pf-modal h2 { margin: 0; color: #1f2329; font-size: 16px; font-weight: 600; }
+.pf-icon-button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: #9097a3;
+  cursor: pointer;
+}
+.pf-icon-button:hover { color: #4b5563; background: #f3f6fb; }
+.pf-modal-body { padding: 20px 24px; overflow-y: auto; }
+.pf-modal-footer {
+  height: 60px;
+  flex: 0 0 60px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 0 20px;
+  border-top: 1px solid #edf0f5;
+}
+
+.pf-preview-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #eef1f6;
+  border-radius: 3px;
+  background: #f8fafd;
+}
+.pf-preview-meta div { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.pf-preview-meta span { color: #8a95a6; font-size: 12px; }
+.pf-preview-meta b { color: #1f2329; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-preview-title {
+  margin: 20px 0 14px;
+  padding-left: 9px;
+  border-left: 3px solid #1677ff;
+  color: #1f2937;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.pf-preview-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+.pf-preview-field { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.pf-preview-field.full { grid-column: 1 / -1; }
+.pf-preview-field label { color: #3f4652; font-size: 13px; }
+.pf-preview-field label em { margin-right: 3px; color: var(--layout-danger); font-style: normal; }
+.pf-preview-field input,
+.pf-preview-field select,
+.pf-preview-field textarea {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #d8dfe9;
+  border-radius: 2px;
+  background: #fff;
+  color: #1f2329;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+}
+.pf-preview-field select { appearance: none; padding-right: 26px; }
+.pf-preview-field.has-select { position: relative; }
+.pf-preview-field.has-select::after {
+  content: "";
+  position: absolute;
+  right: 11px;
+  bottom: 13px;
+  width: 6px;
+  height: 6px;
+  border-right: 1px solid #98a2b1;
+  border-bottom: 1px solid #98a2b1;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.pf-preview-field textarea { height: 72px; padding: 8px 10px; line-height: 1.6; resize: vertical; }
+.pf-preview-field input:disabled,
+.pf-preview-field select:disabled,
+.pf-preview-field textarea:disabled { background: #f7f8fa; color: #8a95a6; cursor: not-allowed; }
+.pf-preview-field input::placeholder,
+.pf-preview-field textarea::placeholder { color: #b0b8c5; }
+.pf-preview-note { margin: 16px 0 0; color: #8a95a6; font-size: 12px; }
+
+.pf-toast {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  z-index: 1400;
+  transform: translateX(-50%);
+  padding: 9px 18px;
+  border: 1px solid #dfe5ef;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .12);
+  color: #1f2329;
+  font-size: 13px;
+}
+
+@media (max-width: 1100px) {
+  .pf-page { flex-direction: column; }
+  .pf-category-panel { width: 100%; flex: 0 0 auto; }
+  .pf-category-list { max-height: 180px; }
+  .pf-main { width: 100%; }
+}
+@media (max-width: 760px) {
+  .pf-filter-section.filter-section { grid-template-columns: 1fr; }
+  .pf-pagination.pagination { height: auto; min-height: 66px; align-items: flex-start; flex-direction: column; gap: 10px; padding: 12px 0; }
+  .pf-preview-meta { grid-template-columns: 1fr; }
+  .pf-preview-form { grid-template-columns: 1fr; }
+}

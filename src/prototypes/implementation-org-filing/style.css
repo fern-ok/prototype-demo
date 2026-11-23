@@ -873,3 +873,21 @@
   color: #179b55;
   flex: 0 0 auto;
 }
+
+/* 备案确认弹窗正文 */
+.confirm-text {
+  margin: 8px 0 4px;
+  color: #4b5563;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+/* 查看弹窗中的退回意见（红色警示） */
+.info-value.reject-reason {
+  color: #d54941;
+}
+
+/* 数据管理部门视角：所属地域列 */
+.data-table td.region-cell {
+  white-space: nowrap;
+}

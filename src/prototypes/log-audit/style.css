@@ -1,0 +1,284 @@
+/* ============================================================
+ * 日志审计（log-audit）页面样式
+ * 复用 src/common/backend-list.css 的筛选区 / 表格 / 分页 / 按钮契约。
+ * 本页所有自定义规则均以 .log-audit-scope 或 .la- 前缀限定，
+ * 避免 SPA 局部切换时与其余原型页面的全局类名互相污染。
+ * ========================================================== */
+
+/* ===== 筛选区 ===== */
+
+/* 「法人经办人姓名」等长标签需要更宽的标签槽位 */
+.log-audit-scope .filter-item label {
+  min-width: 76px;
+  max-width: 130px;
+}
+
+.log-audit-scope .filter-item input[type="date"] {
+  font-size: 12px;
+}
+
+/* 操作时间：单槽位内「起 至 止」日期范围，占两列保证两个日期选择器可读 */
+.log-audit-scope .la-date-filter {
+  grid-column: span 2;
+}
+
+.log-audit-scope .date-range-control {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.log-audit-scope .date-range-control input[type="date"] {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.log-audit-scope .date-range-control input[type="date"]::-webkit-calendar-picker-indicator {
+  margin: 0;
+  padding: 0;
+}
+
+.log-audit-scope .date-range-sep {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  color: #8a95a6;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.log-audit-scope .la-filter-total {
+  color: #6b7280;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.log-audit-scope .la-filter-total b {
+  color: #0f63f4;
+  font-weight: 600;
+}
+
+/* ===== 导出下拉 ===== */
+
+.la-export-wrap {
+  position: relative;
+  z-index: 20;
+}
+
+.la-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.la-export-btn.active {
+  border-color: #a8c6ff;
+  background: #f5f9ff;
+  color: #0052d9;
+}
+
+.la-export-caret {
+  transition: transform .15s ease;
+}
+
+.la-export-caret.open {
+  transform: rotate(180deg);
+}
+
+.la-export-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+}
+
+.la-export-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 21;
+  width: 196px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid #dfe5ef;
+  border-radius: 4px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, .14);
+}
+
+.la-export-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.la-export-menu-item:hover:not(:disabled) {
+  background: #f0f5ff;
+}
+
+.la-export-menu-item:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.la-export-item-name {
+  color: #1f2329;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.la-export-item-count {
+  color: #8a95a6;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ===== 列表工具条 ===== */
+
+.log-audit-scope .la-list-toolbar {
+  justify-content: flex-start;
+}
+
+.log-audit-scope .la-selected-badge {
+  padding: 2px 8px;
+  border: 1px solid #c9ddff;
+  border-radius: 2px;
+  background: #eef4ff;
+  color: #0052d9;
+  font-size: 12px;
+}
+
+.log-audit-scope .la-selected-badge b {
+  font-weight: 600;
+}
+
+.log-audit-scope .la-toolbar-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #0052d9;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.log-audit-scope .la-toolbar-link:disabled {
+  color: #b8c0cc;
+  cursor: not-allowed;
+}
+
+/* ===== 表格列宽（12 列，横向可滚动） ===== */
+
+.log-audit-scope .data-table {
+  min-width: 1660px;
+}
+
+.log-audit-scope .col-checkbox {
+  width: 46px;
+  padding-left: 16px !important;
+  padding-right: 0 !important;
+}
+
+.log-audit-scope .col-checkbox input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.log-audit-scope .col-index {
+  width: 56px;
+  text-align: left;
+}
+
+.log-audit-scope .la-col-type { width: 100px; }
+.log-audit-scope .la-col-person { width: 130px; }
+.log-audit-scope .la-col-account { width: 140px; }
+.log-audit-scope .la-col-menu { width: 150px; }
+.log-audit-scope .la-col-operation { width: 120px; }
+.log-audit-scope .la-col-content { width: 320px; }
+.log-audit-scope .la-col-time { width: 170px; }
+.log-audit-scope .la-col-result { width: 92px; }
+.log-audit-scope .la-col-ip { width: 130px; }
+.log-audit-scope .la-col-session { width: 166px; }
+
+.log-audit-scope .data-table tbody tr.row-selected {
+  background: #f5f9ff;
+}
+
+/* ===== 日志类型 / 执行结果标签 ===== */
+
+.la-type-tag,
+.la-result-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.la-type-login { color: #0052d9; background: #eef4ff; border-color: #d8e6ff; }
+.la-type-operation { color: #8a5a00; background: #fff7e6; border-color: #ffe0a3; }
+.la-type-access { color: #6d3ac2; background: #f5efff; border-color: #e2d1ff; }
+.la-type-system { color: #4b5563; background: #f3f5f9; border-color: #e0e5ee; }
+
+.la-result-success { color: #179b55; background: #effaf4; border-color: #cdebd9; }
+.la-result-failure { color: #d54941; background: #fff1f0; border-color: #ffd8d3; }
+
+/* ===== 空态 / 分页补充 ===== */
+
+.log-audit-scope .empty-state {
+  height: 140px;
+  padding: 24px 16px;
+  color: #8a95a6;
+  text-align: center;
+  white-space: normal;
+}
+
+.log-audit-scope .empty-state-icon {
+  margin-bottom: 6px;
+  font-size: 24px;
+  line-height: 30px;
+}
+
+.log-audit-scope .jump-to {
+  color: #4b5563;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* ===== 导出结果轻提示 ===== */
+
+.la-toast {
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  z-index: 1100;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 4px;
+  background: rgba(23, 43, 77, .92);
+  color: #fff;
+  font-size: 13px;
+  line-height: 20px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, .2);
+}
+
+/* ===== 响应式 ===== */
+
+@media (max-width: 900px) {
+  .log-audit-scope .la-date-filter { grid-column: span 2; }
+}
+
+@media (max-width: 620px) {
+  .log-audit-scope .la-date-filter { grid-column: span 1; }
+}

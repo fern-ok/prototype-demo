@@ -1,0 +1,179 @@
+/* 流程分类（一级菜单「流程管理」下的二级页面）样式
+ * 所有自定义类统一 pc- 前缀，避免 SPA 局部切换时与其他页面全局类名互相污染。
+ * 布局、按钮、表格、分页骨架复用 src/common/backend-list.css。 */
+
+.pc-page {
+  padding: 18px;
+  min-height: calc(100vh - 116px);
+  background: var(--layout-page-bg);
+  color: var(--layout-text);
+  font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+/* ---------------- 上部：筛选 ---------------- */
+.pc-filter-section.filter-section {
+  /* 筛选项占 1/4 行宽，右侧留白，与同组页面一致 */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px 18px;
+  margin: 0 0 12px;
+  padding: 16px 18px 12px;
+}
+.pc-filter-section .filter-actions { padding-top: 8px; }
+
+/* ---------------- 下部：列表 + 分页 ---------------- */
+/* 列表卡片内部顶部留白：表头不贴上边框 */
+.pc-table-section.table-section { margin: 0; padding-top: 18px; }
+.pc-table.data-table { min-width: 680px; }
+.pc-table.data-table th,
+.pc-table.data-table td { padding: 0 10px; }
+.pc-table.data-table th { font-weight: 600; }
+.pc-table .pc-index { text-align: center; color: #4b5563; }
+.pc-table .pc-name { font-weight: 400; }
+.pc-table .pc-parent { color: #4b5563; }
+.pc-table .pc-sort { color: #4b5563; }
+.pc-table .pc-status { color: #4b5563; }
+.pc-table .pc-status-disabled { color: #d54941; }
+.pc-table .pc-empty { padding: 46px 16px; color: #8a95a6; text-align: center; }
+.pc-actions { display: flex; align-items: center; gap: 14px; flex-wrap: nowrap; }
+.pc-actions .action-btn { font-size: 12px; }
+
+.pc-pagination.pagination { flex-wrap: wrap; }
+.pc-pagination .pagination-controls { flex-wrap: wrap; }
+.pc-page-btn {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d7dce6;
+  border-radius: 4px;
+  background: #fff;
+  color: #555f70;
+  font-size: 13px;
+  cursor: pointer;
+}
+.pc-page-btn:hover:not(:disabled):not(.active) { border-color: #a8c6ff; color: #0f63f4; }
+.pc-page-btn.active { color: #fff; background: #0f63f4; border-color: #0f63f4; }
+.pc-page-btn:disabled { color: #b7beca; cursor: not-allowed; }
+.pc-page-jump { display: inline-flex; align-items: center; gap: 6px; color: #555f70; font-size: 13px; }
+.pc-page-jump .page-input { width: 42px; }
+
+/* ---------------- 弹窗 ---------------- */
+.pc-modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 8vh 20px 32px;
+  background: rgba(0, 0, 0, .42);
+}
+.pc-modal {
+  width: 480px;
+  max-width: calc(100vw - 48px);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .18);
+  overflow: hidden;
+}
+.pc-modal header {
+  height: 54px;
+  flex: 0 0 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  border-bottom: 1px solid #edf0f5;
+}
+.pc-modal h2 { margin: 0; color: #1f2329; font-size: 16px; font-weight: 600; }
+.pc-icon-button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: #9097a3;
+  cursor: pointer;
+}
+.pc-icon-button:hover { color: #4b5563; background: #f3f6fb; }
+.pc-modal-body { padding: 20px 24px; overflow-y: auto; }
+.pc-modal-footer {
+  height: 60px;
+  flex: 0 0 60px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 0 20px;
+  border-top: 1px solid #edf0f5;
+}
+
+.pc-form-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  margin-bottom: 14px;
+  color: #3f4652;
+  font-size: 13px;
+}
+.pc-form-label { text-align: right; white-space: nowrap; }
+.pc-form-label em { margin-right: 3px; color: var(--layout-danger); font-style: normal; }
+.pc-form-row input,
+.pc-form-row select {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #d8dfe9;
+  border-radius: 2px;
+  background: #fff;
+  color: #1f2329;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+}
+.pc-form-row select { appearance: none; }
+.pc-form-row input:focus,
+.pc-form-row select:focus { border-color: #3d8bff; box-shadow: 0 0 0 2px rgba(22, 119, 255, .08); }
+.pc-form-row input::placeholder { color: #a8b1c1; }
+.pc-form-error { margin: 0 0 2px 106px; color: var(--layout-danger); font-size: 12px; }
+.pc-form-hint { margin: -2px 0 12px 106px; color: #8a95a6; font-size: 12px; line-height: 1.6; }
+
+.pc-btn-danger { color: #fff; background: #f56c6c; border-color: #f56c6c; }
+.pc-btn-danger:hover { color: #fff; background: #e5484d; border-color: #e5484d; }
+.pc-delete-text { padding: 12px 4px 18px; text-align: center; color: #1f2329; font-size: 14px; line-height: 1.9; }
+.pc-delete-text small { display: block; color: #8a95a6; font-size: 12px; }
+
+.pc-toast {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  z-index: 1400;
+  transform: translateX(-50%);
+  padding: 9px 18px;
+  border: 1px solid #dfe5ef;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .12);
+  color: #1f2329;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .pc-filter-section.filter-section { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .pc-filter-section.filter-section { grid-template-columns: 1fr; }
+  .pc-pagination.pagination { height: auto; min-height: 66px; align-items: flex-start; flex-direction: column; gap: 10px; padding: 12px 0; }
+}

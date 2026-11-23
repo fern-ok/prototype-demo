@@ -65,6 +65,7 @@ interface ImplOrgFormData {
 const STATUS_OPTIONS = ['已备案', '待省级确认', '省级退回'];
 const AUTH_TYPE_OPTIONS = ['分领域授权运营', '整体授权运营'];
 const DOMAIN_OPTIONS = ['医疗健康', '交通运输', '教育', '文化旅游', '自然资源'];
+const REGION_OPTIONS = ['省本级', '长沙市', '株洲市', '湘潭市', '衡阳市', '邵阳市', '岳阳市', '常德市', '张家界市', '益阳市', '郴州市', '永州市', '怀化市', '娄底市', '湘西土家族苗族自治州'];
 const REGION_DEFAULT = '省本级';
 
 /** 法人经办人电话格式：11 位手机号 */
@@ -351,12 +352,30 @@ const OriginalComponent = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
   const [showEvidenceModal, setShowEvidenceModal] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [confirmRecord, setConfirmRecord] = useState<ImplOrgFiling | null>(null);
   const [currentRecord, setCurrentRecord] = useState<ImplOrgFiling | null>(null);
   const [viewTab, setViewTab] = useState<'apply' | 'audit'>('apply');
   const [formData, setFormData] = useState<ImplOrgFormData>(createEmptyForm());
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
-  const [role, setRole] = useState('实施机构');
+  const [role, setRole] = useState('行业主管部门');
+  // 数据管理部门视角：列表增加筛选区与「所属地域」列，操作增加「确认」，不提供新增/编辑
+  const isDM = role === '数据管理部门';
+
+  // 列表筛选（仅数据管理部门视角使用）
+  const [filters, setFilters] = useState<Record<string, string>>({
+    region: '', authType: '', domain: '', implOrg: '', creditCode: '', createTime: '', status: ''
+  });
+  const handleFilterChange = (field: string, value: string) => {
+    setFilters(prev => ({ ...prev, [field]: value }));
+    setCurrentPage(1);
+  };
+  const handleResetFilter = () => {
+    setFilters({ region: '', authType: '', domain: '', implOrg: '', creditCode: '', createTime: '', status: '' });
+    setCurrentPage(1);
+  };
+  const handleSearchFilter = () => setCurrentPage(1);
 
   // 列表按创建时间倒序
   const sortedRecords = useMemo(
@@ -364,16 +383,27 @@ const OriginalComponent = () => {
     [records]
   );
 
-  const totalPages = Math.max(1, Math.ceil(sortedRecords.length / pageSize));
-  const safePage = Math.min(currentPage, totalPages);
-  const paginatedRecords = sortedRecords.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const displayedRecords = useMemo(() => {
+    if (!isDM) return sortedRecords;
+    const kw = (k: string) => (filters[k] || '').trim();
+    return sortedRecords.filter(r => {
+      if (kw('region') && r.region !== kw('region')) return false;
+      if (kw('authType') && r.authType !== kw('authType')) return false;
+      if (kw('domain') && r.domain !== kw('domain')) return false;
+      if (kw('implOrg') && !r.implOrg.includes(kw('implOrg'))) return false;
+      if (kw('creditCode') && !r.creditCode.includes(kw('creditCode'))) return false;
+      if (kw('createTime') && !r.createTime.startsWith(kw('createTime'))) return false;
+      if (kw('status') && r.status !== kw('status')) return false;
+      return true;
+    });
+  }, [sortedRecords, filters, isDM]);
 
-  // 操作按钮权限规则
-  // 已备案：查看、查看存证
-  // 待省级确认：查看
-  // 省级退回：查看、编辑
-  const canViewEvidence = (record: ImplOrgFiling) => record.status === '已备案';
-  const canEdit = (record: ImplOrgFiling) => record.status === '省级退回';
+  const totalRecords = isDM ? displayedRecords : sortedRecords;
+  const totalPages = Math.max(1, Math.ceil(totalRecords.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedRecords = totalRecords.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  // 操作按钮权限规则（按角色 + 状态分支，详见列表操作列渲染）
 
   /* ---------------- 新增 / 编辑弹窗 ---------------- */
   const closeFormModals = () => {
@@ -633,6 +663,21 @@ const OriginalComponent = () => {
     setShowEvidenceModal(true);
   };
 
+  const handleConfirm = (record: ImplOrgFiling) => {
+    setConfirmRecord(record);
+    setShowConfirmModal(true);
+  };
+
+  const handleConfirmSubmit = () => {
+    if (!confirmRecord) return;
+    setRecords(prev => prev.map(r => (r.id === confirmRecord.id
+      ? { ...r, status: '已备案', filingTime: nowText() }
+      : r)));
+    setShowConfirmModal(false);
+    setConfirmRecord(null);
+    alert('确认成功，备案状态：已备案');
+  };
+
   const renderViewModal = () => currentRecord && (
     <div className="modal-overlay" onClick={() => setShowViewModal(false)}>
       <div className="modal-large view-modal" onClick={(event) => event.stopPropagation()}>
@@ -664,6 +709,12 @@ const OriginalComponent = () => {
                   <div className="info-cell"><span className="info-label">创建时间</span><span className="info-value">{currentRecord.createTime}</span></div>
                   <div className="info-cell"><span className="info-label">备案状态</span><span className="info-value"><span className={'status-tag ' + getStatusClass(currentRecord.status)}>{currentRecord.status}</span></span></div>
                   <div className="info-cell"><span className="info-label">备案时间</span><span className="info-value">{currentRecord.status === '已备案' ? currentRecord.filingTime : '-'}</span></div>
+                  {currentRecord.rejectReason && (
+                    <div className="info-cell full-width">
+                      <span className="info-label">退回意见</span>
+                      <span className="info-value reject-reason">{currentRecord.rejectReason}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -778,26 +829,79 @@ const OriginalComponent = () => {
         breadcrumb="实施机构备案"
         role={role}
         onRoleChange={setRole}
-        roleOptions={['实施机构']}
+        roleOptions={['行业主管部门', '数据管理部门']}
         title="实施机构备案"
         specContent={specContent}
         changeLogContent={changeLogContent}
       >
-        <div className="filter-section">
-          <div className="filter-actions">
-            <div className="filter-actions-right">
-              <div className="page-actions">
-                <button className="btn btn-primary" onClick={handleAdd}>+ 实施机构备案</button>
+        {isDM ? (
+          <div className="filter-section">
+            <div className="filter-item filter-item-select">
+              <label>所属地域</label>
+              <select value={filters.region} onChange={(e) => handleFilterChange('region', e.target.value)}>
+                <option value="">全部</option>
+                {REGION_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </div>
+            <div className="filter-item filter-item-select">
+              <label>授权运营类型</label>
+              <select value={filters.authType} onChange={(e) => handleFilterChange('authType', e.target.value)}>
+                <option value="">全部</option>
+                {AUTH_TYPE_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+            <div className="filter-item filter-item-select">
+              <label>领域名称</label>
+              <select value={filters.domain} onChange={(e) => handleFilterChange('domain', e.target.value)}>
+                <option value="">全部</option>
+                {DOMAIN_OPTIONS.map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
+            <div className="filter-item">
+              <label>实施机构</label>
+              <input type="text" placeholder="请输入" value={filters.implOrg} onChange={(e) => handleFilterChange('implOrg', e.target.value)} />
+            </div>
+            <div className="filter-item">
+              <label>统一社会信用代码</label>
+              <input type="text" placeholder="请输入" value={filters.creditCode} onChange={(e) => handleFilterChange('creditCode', e.target.value)} />
+            </div>
+            <div className="filter-item">
+              <label>创建时间</label>
+              <input type="date" value={filters.createTime} onChange={(e) => handleFilterChange('createTime', e.target.value)} />
+            </div>
+            <div className="filter-item filter-item-select">
+              <label>备案状态</label>
+              <select value={filters.status} onChange={(e) => handleFilterChange('status', e.target.value)}>
+                <option value="">全部</option>
+                {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div className="filter-actions">
+              <div className="filter-actions-left" />
+              <div className="filter-actions-right">
+                <button className="btn btn-default" onClick={handleResetFilter}>清空</button>
+                <button className="btn btn-primary" onClick={handleSearchFilter}>搜索</button>
               </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="filter-section">
+            <div className="filter-actions">
+              <div className="filter-actions-right">
+                <div className="page-actions">
+                  <button className="btn btn-primary" onClick={handleAdd}>+ 实施机构备案</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
         <div className="table-section">
           <div className="table-wrapper">
             <table className="data-table">
               <thead>
                 <tr>
                   <th className="col-index">序号</th>
+                  {isDM && <th>所属地域</th>}
                   <th>授权运营类型</th>
                   <th>领域名称</th>
                   <th>实施机构</th>
@@ -812,6 +916,7 @@ const OriginalComponent = () => {
                 {paginatedRecords.map((record, index) => (
                   <tr key={record.id}>
                     <td>{(safePage - 1) * pageSize + index + 1}</td>
+                    {isDM && <td>{record.region}</td>}
                     <td>{record.authType}</td>
                     <td>{record.domain}</td>
                     <td className="impl-org-cell" title={record.implOrg}>{record.implOrg}</td>
@@ -822,22 +927,29 @@ const OriginalComponent = () => {
                     <td className="action-cell">
                       <div className="action-buttons">
                         <button className="action-btn" onClick={() => handleView(record)}>查看</button>
-                        {canViewEvidence(record) && <button className="action-btn" onClick={() => handleViewEvidence(record)}>查看存证</button>}
-                        {canEdit(record) && <button className="action-btn" onClick={() => handleEdit(record)}>编辑</button>}
+                        {record.status === '已备案' && (
+                          <button className="action-btn" onClick={() => handleViewEvidence(record)}>查看存证</button>
+                        )}
+                        {isDM && record.status === '待省级确认' && (
+                          <button className="action-btn" onClick={() => handleConfirm(record)}>确认</button>
+                        )}
+                        {!isDM && record.status === '省级退回' && (
+                          <button className="action-btn" onClick={() => handleEdit(record)}>编辑</button>
+                        )}
                       </div>
                     </td>
                   </tr>
                 ))}
                 {paginatedRecords.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="empty-row">暂无数据</td>
+                    <td colSpan={isDM ? 10 : 9} className="empty-row">暂无数据</td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
           <div className="pagination">
-            <span className="pagination-info">共{sortedRecords.length}条记录</span>
+            <span className="pagination-info">共{totalRecords.length}条记录</span>
             <div className="pagination-controls">
               <button className="page-btn" disabled={safePage === 1} onClick={() => setCurrentPage(safePage - 1)}>上一页</button>
               <span className="page-number">{safePage}</span>
@@ -859,6 +971,25 @@ const OriginalComponent = () => {
       {showEditModal && renderFormModal('实施机构备案编辑', handleSubmitEdit)}
       {showViewModal && renderViewModal()}
       {showEvidenceModal && renderEvidenceModal()}
+      {showConfirmModal && (
+        <div className="modal-overlay" onClick={() => setShowConfirmModal(false)}>
+          <div className="modal-medium" onClick={(event) => event.stopPropagation()}>
+            <div className="modal-header">
+              <h3>备案确认</h3>
+              <button className="modal-close" onClick={() => setShowConfirmModal(false)}>×</button>
+            </div>
+            <div className="modal-body">
+              <p className="confirm-text">
+                请确认对实施机构「{confirmRecord?.implOrg}」的备案申请进行确认？确认后备案状态将更新为「已备案」。
+              </p>
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-default" onClick={() => setShowConfirmModal(false)}>取消</button>
+              <button className="btn btn-primary" onClick={handleConfirmSubmit}>确认</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 };

@@ -1159,6 +1159,111 @@
   to { transform: rotate(360deg); }
 }
 
+/* ============================================================
+ * 业务元数据表 TAB
+ * 统一使用 .index-page 前缀锁定作用域，避免 SPA 局部切换时串样式
+ * ========================================================== */
+.index-page .md-tab {
+  padding: 16px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.index-page .md-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.index-page .md-result-count {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--index-muted);
+}
+
+.index-page .md-result-count strong {
+  color: var(--index-blue);
+  font-weight: 600;
+}
+
+.index-page .md-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--index-border);
+  border-radius: 8px;
+}
+
+.index-page .md-table {
+  width: 100%;
+  min-width: 980px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.index-page .md-table th,
+.index-page .md-table td {
+  padding: 11px 10px;
+  text-align: left;
+  white-space: nowrap;
+  border-right: 1px solid var(--index-border);
+  border-bottom: 1px solid var(--index-border);
+}
+
+.index-page .md-table th {
+  background: #e6f4f6;
+  color: #1f2937;
+  font-weight: 600;
+  border-right-color: #d9eaec;
+  border-bottom-color: #d9eaec;
+}
+
+.index-page .md-table td {
+  background: #fff;
+  color: var(--index-text);
+}
+
+.index-page .md-table th:last-child,
+.index-page .md-table td:last-child {
+  border-right: none;
+}
+
+.index-page .md-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.index-page .md-table tbody tr:hover td {
+  background: #f8fbfc;
+}
+
+.index-page .md-cell-dash {
+  color: #9ca3af;
+}
+
+/* 业务模块合并单元格：跨行垂直居中，与左对齐的数据列形成区分 */
+.index-page .md-table td.md-cell-module {
+  text-align: center;
+  vertical-align: middle;
+  font-weight: 500;
+}
+
+.index-page .md-empty {
+  padding: 40px 12px;
+  text-align: center;
+  color: var(--index-muted);
+}
+
+@media (max-width: 720px) {
+  .index-page .md-tab {
+    padding: 12px 16px 20px;
+  }
+  .index-page .md-result-count {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
 /* ---------- 窄屏适配 ---------- */
 @media (max-width: 900px) {
   .flow-toolbar-right {

@@ -1,4 +1,20 @@
 /* ── 流程设计器 ── */
+/* 标题左侧返回按钮：返回流程设计列表页（浅灰左箭头，与向导页返回按钮同款） */
+.pd-header-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #8a95a6;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+.pd-header-back:hover { color: #0f63f4; background: #eef4ff; }
 .pd-page {
   display: flex;
   flex-direction: column;
@@ -192,6 +208,8 @@
   min-width: 0;
   background: #fff;
 }
+/* 仅设计画布需要定位基准（模拟画布复用 .pd-canvas-wrap，避免改变其内部绝对定位元素基准） */
+.pd-canvas-wrap-design { position: relative; }
 .pd-canvas-toolbar {
   display: flex;
   align-items: center;
@@ -300,8 +318,8 @@
   color: #1a2943;
 }
 .pd-task-ico {
-  width: 16px; height: 16px; border-radius: 3px;
-  background: linear-gradient(135deg, #6b7280, #1a2943);
+  width: 14px; height: 14px; flex: 0 0 auto;
+  color: #1a2943;
 }
 .pd-node-label { font-size: 11px; color: #5a6b82; }
 
@@ -332,7 +350,7 @@
 .pd-node.sim-done .pd-circle { border-color: #1a2943; border-width: 2px; }
 .pd-node.sim-done .pd-task { background: #f1f3f7; }
 .pd-node.sim-done .pd-circle { background: #f1f3f7; }
-.pd-node.sim-done .pd-task-ico { background: #1a2943; }
+.pd-node.sim-done .pd-task-ico { color: #1a2943; }
 .pd-node.sim-done .pd-gateway path { stroke: #1a2943; }
 
 /* 网关（排他网关：带 X 的菱形） */
@@ -363,8 +381,7 @@
 
 /* 连线标签与校验告警 */
 .pd-edge-label { font-size: 11px; fill: #5a6b82; }
-.pd-validate-warn { color: #f5a623; }
-
+/* 画布底部条：内容已移至中间下方徽章，仅保留分隔线 */
 .pd-canvas-footer {
   display: flex;
   align-items: center;
@@ -373,7 +390,32 @@
   border-top: 1px solid #e8edf3;
   font-size: 12px;
 }
-.pd-validate { display: inline-flex; align-items: center; gap: 4px; color: #34c759; }
+/* 画布中间下方的校验状态徽章：无错误无警告=绿 / 仅警告=黄 / 有错误=红（错误优先） */
+.pd-validate-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 36px;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #52b415;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  /* 需接收 hover 才能展开流程级错误明细浮层 */
+  pointer-events: auto;
+  user-select: none;
+}
+.pd-validate-badge.pd-validate-warning { background: #f7c71a; }
+.pd-validate-badge.pd-validate-error { background: #cc3300; }
+.pd-validate-mark { font-size: 17px; font-weight: 700; line-height: 1; }
 .pd-canvas-brand { color: #1a73e8; font-weight: 700; letter-spacing: 1px; }
 
 /* 右侧属性面板 */
@@ -1259,3 +1301,64 @@
   pointer-events: none;
   z-index: 5;
 }
+
+/* ---------------- 校验错误提示气泡 ----------------
+   两类错误明细：元素缺少连接（节点红 X 角标上方）/ 流程缺少开始·结束节点（徽章上方）。
+   统一白底细边框 + 红叉 + 深灰文字，鼠标悬浮时显示。 */
+.pd-error-pop {
+  display: none;
+  position: absolute;
+  z-index: 30;
+  background: #fff;
+  border: 1px solid #d8dfe9;
+  border-radius: 3px;
+  box-shadow: 0 2px 8px rgba(31, 41, 55, 0.12);
+  color: #1f2937;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+.pd-error-pop-x { flex: 0 0 auto; color: #e5484d; }
+
+/* 元素缺少连接：气泡浮在缺少连接的节点（红 X 角标）上方 */
+.pd-error-pop-node {
+  bottom: calc(100% + 8px);
+  left: -8px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+}
+.pd-node-x:hover .pd-error-pop-node,
+.pd-node-x:focus-visible .pd-error-pop-node { display: flex; }
+.pd-node-x:hover { z-index: 12; }
+
+/* 流程级错误：浮层显示在「X 错误，X 警告」徽章上方 */
+.pd-error-pop-flow {
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  flex-direction: column;
+  min-width: 160px;
+  padding: 8px 14px;
+  pointer-events: auto;
+}
+/* 透明衔接区：鼠标由徽章上移到浮层时不丢失 hover */
+.pd-error-pop-flow::before {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 8px;
+}
+.pd-error-pop-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 26px;
+}
+.pd-validate-badge:hover .pd-error-pop-flow,
+.pd-validate-badge:focus-visible .pd-error-pop-flow { display: flex; }

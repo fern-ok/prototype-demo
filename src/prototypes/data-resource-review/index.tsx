@@ -11,6 +11,7 @@ import specContent from './spec.md?raw';
 import changeLogContent from './change.md?raw';
 import PasswordGuard from '../../common/PasswordGuard';
 import AuthRecordViewModal from '../../common/AuthRecordViewModal';
+import AuthPeriodSwitch, { PeriodToast, expiredReviewReason } from '../../common/AuthPeriodSwitch';
 import './style.css';
 import '../../common/backend-list.css';
 
@@ -195,6 +196,16 @@ const OriginalComponent = () => {
   const [reviewForm, setReviewForm] = useState({ reviewResult: '', reviewOpinion: '' });
   const [reviewErrors, setReviewErrors] = useState<Record<string, string>>({});
 
+  // 演示条件：运营协议授权期限是否已过期（过期时仅能审核不通过，并自动填充原因）
+  const [periodExpired, setPeriodExpired] = useState(false);
+  const [periodToast, setPeriodToast] = useState('');
+
+  useEffect(() => {
+    if (!periodToast) return;
+    const timer = setTimeout(() => setPeriodToast(''), 3000);
+    return () => clearTimeout(timer);
+  }, [periodToast]);
+
   const pendingRecords = useMemo(() => records.filter(r => r.reviewStatus === '待初审'), [records]);
   const processedRecords = useMemo(() => records.filter(r => r.reviewStatus !== '待初审'), [records]);
 
@@ -260,7 +271,10 @@ const OriginalComponent = () => {
 
   const handleReview = (record: ResourceRecord) => {
     setCurrentRecord(record);
-    setReviewForm({ reviewResult: '', reviewOpinion: '' });
+    // 授权期限已过期：结果默认填充「初审不通过」且不可修改，原因同步自动填充
+    setReviewForm(periodExpired
+      ? { reviewResult: '初审不通过', reviewOpinion: expiredReviewReason() }
+      : { reviewResult: '', reviewOpinion: '' });
     setReviewErrors({});
     setShowReviewModal(true);
   };
@@ -510,11 +524,12 @@ const OriginalComponent = () => {
             <label>初审结果 <span className="required">*</span></label>
             <select
               value={reviewForm.reviewResult}
+              disabled={periodExpired}
               onChange={(e) => {
                 setReviewForm(prev => ({ ...prev, reviewResult: e.target.value }));
                 if (reviewErrors.reviewResult) setReviewErrors({});
               }}
-              className={reviewErrors.reviewResult ? 'has-error' : ''}
+              className={(reviewErrors.reviewResult ? 'has-error ' : '') + (periodExpired ? 'is-locked' : '')}
             >
               <option value="">请选择</option>
               {REVIEW_RESULTS.map(r => <option key={r} value={r}>{r}</option>)}
@@ -550,6 +565,8 @@ const OriginalComponent = () => {
       specContent={specContent}
       changeLogContent={changeLogContent}
     >
+      <AuthPeriodSwitch expired={periodExpired} onChange={(v) => { setPeriodExpired(v); setPeriodToast(''); }} />
+      <PeriodToast text={periodToast} />
       {activeTab === 'pending' ? renderPendingFilter() : renderProcessedFilter()}
 
       <div className="tabs-section">

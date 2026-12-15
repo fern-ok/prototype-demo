@@ -745,6 +745,57 @@
   line-height: 16px;
 }
 
+/* 续期：字段下方的灰字说明 */
+.field-hint-text {
+  color: #909399;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* 续期弹窗的原备案信息表（弹窗较窄，收窄标签列并调整上下间距） */
+.view-info-table.renew-info-table {
+  grid-template-columns: 116px minmax(0, 1fr) 140px minmax(0, 1fr);
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+/* 续期：弹窗内的红色错误提示 */
+.renew-error {
+  margin-top: 11px;
+  padding: 8px 12px;
+  border: 1px solid #ffd8d3;
+  border-radius: 4px;
+  background: #fff1f0;
+  color: var(--layout-danger);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* 顶部消息提示（续期成功后展示，3 秒自动消失） */
+.filing-message {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3000;
+  min-width: 380px;
+  max-width: 78vw;
+  padding: 11px 16px;
+  border: 1px solid #e1f3d8;
+  border-radius: 4px;
+  background: #f0f9eb;
+  color: #67c23a;
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, .1);
+  animation: filing-message-in .2s ease-out;
+}
+
+@keyframes filing-message-in {
+  from { opacity: 0; transform: translate(-50%, -10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
 .product-table-wrapper,
 .audit-table-wrapper,
 .record-table {

@@ -1,0 +1,96 @@
+/* ── 授权期限演示开关（仅原型演示用） ── */
+.auth-period-switch {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 18px 10px;
+  padding: 8px 12px;
+  background: #fff;
+  border: 1px dashed #c9d6ea;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #1f2329;
+}
+
+/* 三个子项均不参与压缩、不折行，保证任何窗口宽度下都保持一行 */
+.auth-period-switch > * {
+  flex: 0 0 auto;
+}
+
+.auth-period-switch-label {
+  color: #4b5563;
+  white-space: nowrap;
+}
+
+.auth-period-switch-group {
+  display: inline-flex;
+  border: 1px solid #cfd6e3;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.auth-period-option {
+  height: 26px;
+  padding: 0 14px;
+  border: 0;
+  background: #fff;
+  color: #4b5563;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.auth-period-option + .auth-period-option {
+  border-left: 1px solid #cfd6e3;
+}
+
+.auth-period-option:hover {
+  color: #1a73e8;
+}
+
+.auth-period-option.is-active {
+  background: #0f63f4;
+  color: #fff;
+}
+
+.auth-period-switch-value {
+  color: #6b7280;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.auth-period-switch-value.is-expired {
+  color: #d54941;
+}
+
+/* 轻提示：顶部居中消息条（对齐 Element Message），3 秒后由页面自动清除 */
+.auth-period-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 380px;
+  max-width: 78vw;
+  padding: 11px 16px;
+  background: #fdf6ec;
+  border: 1px solid #faecd8;
+  border-radius: 4px;
+  color: #e6a23c;
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, .1);
+  animation: auth-period-toast-in .2s ease-out;
+}
+
+.auth-period-toast-text {
+  flex: 1;
+}
+
+@keyframes auth-period-toast-in {
+  from { opacity: 0; transform: translate(-50%, -10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}

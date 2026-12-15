@@ -5,7 +5,7 @@
  * 提供统一的侧边栏和顶部栏布局，供各业务页面复用
  */
 
-import { ChevronDown, DatabaseZap, FileText, FolderOpen, History, Home, ShieldCheck, Shield, FileSearch, FileCheck, KeyRound, X, Bell, LayoutDashboard, ClipboardList, ListTree, Settings2, Search, Monitor, Workflow, Layers } from 'lucide-react';
+import { ChevronDown, DatabaseZap, FileText, FolderOpen, History, Home, ShieldCheck, Shield, FileSearch, FileCheck, KeyRound, X, Bell, LayoutDashboard, ClipboardList, ListTree, Settings2, Search, Monitor, Workflow, Layers, LogIn } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState, useMemo, useCallback, useEffect, useRef, createElement, type ReactNode, type ComponentType, type MouseEvent as ReactMouseEvent } from 'react';
 import messageTemplateTable from '../database/message-templates.json';
@@ -38,13 +38,14 @@ const DEFAULT_NOTIFICATION_TEMPLATES: NotificationTemplate[] = messageTemplateTa
  * 侧边栏菜单数据（公共数据资源授权运营管理平台）
  * 一级链接 + 分组菜单统一数据化，便于菜单搜索过滤与高亮
  * ========================================================== */
-type NavLeaf = { key: string; label: string; kind?: 'link' | 'action' };
+type NavLeaf = { key: string; label: string; kind?: 'link' | 'action'; roles?: string[] };
 type NavEntry =
-  | { type: 'link'; key: string; label: string; icon: LucideIcon; href: string; external?: boolean }
+  | { type: 'link'; key: string; label: string; icon: LucideIcon; href: string; external?: boolean; standalone?: boolean }
   | { type: 'group'; key: string; label: string; icon: LucideIcon; items: NavLeaf[] }
   | { type: 'divider'; key: string; label: string };
 
 const SIDEBAR_MENU: NavEntry[] = [
+  { type: 'link', key: 'login', label: '登录', icon: LogIn, href: '/prototypes/login.html', standalone: true },
   { type: 'link', key: 'other-entity-workbench', label: '其他经营主体工作台', icon: LayoutDashboard, href: '/prototypes/other-entity-workbench.html' },
   { type: 'link', key: 'monitoring-dashboard', label: '监控大屏', icon: Monitor, href: '/prototypes/monitoring-dashboard.html', external: true },
   { type: 'link', key: 'unified-catalog-query', label: '统一目录查询', icon: Search, href: '/prototypes/unified-catalog-query.html' },
@@ -71,6 +72,16 @@ const SIDEBAR_MENU: NavEntry[] = [
   { type: 'link', key: 'data-resource-review', label: '数据资源初审', icon: FileSearch, href: '/prototypes/data-resource-review.html' },
   { type: 'link', key: 'data-resource-recheck', label: '数据资源复审', icon: FileCheck, href: '/prototypes/data-resource-recheck.html' },
   { type: 'link', key: 'product-lifecycle', label: '产品库', icon: Workflow, href: '/prototypes/product-lifecycle.html' },
+  {
+    type: 'group',
+    key: '产品再开发管理',
+    label: '产品再开发管理',
+    icon: Layers,
+    items: [
+      { key: 'redev-agreement-upload', label: '再开发协议上传' },
+      { key: 'scene-application', label: '场景申请' }
+    ]
+  },
   {
     type: 'group',
     key: '授权监管',
@@ -236,19 +247,20 @@ async function loadSpaModuleComponent(key: string, previousKey: string | null): 
 
 interface LayoutProps {
   children: ReactNode;
-  activeMenu: 'implement-org-workbench' | 'other-entity-workbench' | 'data-management-workbench' | 'log-audit' | 'product-service-filing' | 'operation-agreement-filing' | 'implementation-plan-joint-review' | 'other-entity-filing' | 'product-registration' | 'product-security-review' | 'data-resource-catalog' | 'data-resource-auth' | 'data-resource-review' | 'data-resource-recheck' | 'product-lifecycle' | 'product-subscription-supervision' | 'subscription-order-supervision' | 'redev-data-product-supervision' | 'demand-management' | 'domain-management' | 'industry-dept-management' | 'unified-catalog-query' | 'monitoring-dashboard' | 'implementation-org-filing' | 'implementation-plan-filing' | 'operation-org-filing' | 'institution-supervision' | 'business-overview' | 'pending-implementation-org-filing' | 'pending-implementation-plan-filing' | 'pending-operation-org-filing' | 'pending-operation-agreement-filing' | 'pending-data-resource-catalog' | 'pending-data-resource-auth' | 'process-management' | 'process-form' | 'process-category';
+  activeMenu: 'implement-org-workbench' | 'other-entity-workbench' | 'data-management-workbench' | 'log-audit' | 'product-service-filing' | 'operation-agreement-filing' | 'implementation-plan-joint-review' | 'other-entity-filing' | 'product-registration' | 'product-security-review' | 'data-resource-catalog' | 'data-resource-auth' | 'data-resource-review' | 'data-resource-recheck' | 'product-lifecycle' | 'product-subscription-supervision' | 'subscription-order-supervision' | 'redev-data-product-supervision' | 'demand-management' | 'domain-management' | 'industry-dept-management' | 'unified-catalog-query' | 'monitoring-dashboard' | 'implementation-org-filing' | 'implementation-plan-filing' | 'operation-org-filing' | 'institution-supervision' | 'business-overview' | 'pending-implementation-org-filing' | 'pending-implementation-plan-filing' | 'pending-operation-org-filing' | 'pending-operation-agreement-filing' | 'pending-data-resource-catalog' | 'pending-data-resource-auth' | 'process-management' | 'process-form' | 'process-category' | 'redev-agreement-upload' | 'scene-application';
   breadcrumb: string;
   role: string;
   onRoleChange: (role: string) => void;
   onAuthRecordClick?: () => void;
   title?: string;
+  titleExtra?: React.ReactNode;
   specContent?: string;
   changeLogContent?: string;
   roleOptions?: string[];
   notificationTemplates?: NotificationTemplate[];
 }
 
-const Layout = ({ children, activeMenu, breadcrumb, role, onRoleChange, onAuthRecordClick, title, specContent, changeLogContent, roleOptions, notificationTemplates }: LayoutProps) => {
+const Layout = ({ children, activeMenu, breadcrumb, role, onRoleChange, onAuthRecordClick, title, titleExtra, specContent, changeLogContent, roleOptions, notificationTemplates }: LayoutProps) => {
   // 默认使用通用消息通知模板（共54条），如果页面传入则使用页面传入的
   const templates = notificationTemplates && notificationTemplates.length > 0 ? notificationTemplates : DEFAULT_NOTIFICATION_TEMPLATES;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -316,9 +328,18 @@ const Layout = ({ children, activeMenu, breadcrumb, role, onRoleChange, onAuthRe
 
   const visibleMenu = useMemo<NavEntry[]>(() => {
     const kw = menuKeyword.trim().toLowerCase();
-    if (!kw) return SIDEBAR_MENU;
+    // 带 roles 标记的菜单项仅对指定角色可见；未标记的菜单保持原有行为
+    const roleScopedMenu: NavEntry[] = SIDEBAR_MENU
+      .map(entry => entry.type === 'group'
+        ? { ...entry, items: entry.items.filter(it => !it.roles || it.roles.includes(role)) }
+        : entry)
+      .filter(entry => {
+        if (entry.type !== 'group') return true;
+        return entry.items.length > 0;
+      });
+    if (!kw) return roleScopedMenu;
     const result: NavEntry[] = [];
-    SIDEBAR_MENU.forEach(entry => {
+    roleScopedMenu.forEach(entry => {
       if (entry.type === 'divider') return;
       if (entry.type === 'link') {
         if (entry.label.toLowerCase().includes(kw)) result.push(entry);
@@ -329,7 +350,7 @@ const Layout = ({ children, activeMenu, breadcrumb, role, onRoleChange, onAuthRe
       if (items.length > 0) result.push({ ...entry, items });
     });
     return result;
-  }, [menuKeyword]);
+  }, [menuKeyword, role]);
 
   // 命中关键字高亮（不区分大小写）
   const renderNavText = (text: string) => {
@@ -353,7 +374,8 @@ const Layout = ({ children, activeMenu, breadcrumb, role, onRoleChange, onAuthRe
       : (activeMenu === 'product-security-review' || activeMenu === 'product-registration' || activeMenu === 'data-resource-catalog' || activeMenu === 'data-resource-review' || activeMenu === 'data-resource-recheck') ? '数据产品开发管理'
     : (activeMenu === 'implement-org-workbench' || activeMenu === 'other-entity-workbench') ? '工作台'
       : (activeMenu === 'data-management-workbench' || activeMenu === 'log-audit') ? '数据管理部门'
-        : (activeMenu === 'product-subscription-supervision' || activeMenu === 'subscription-order-supervision' || activeMenu === 'redev-data-product-supervision' || activeMenu === 'pending-data-resource-catalog' || activeMenu === 'pending-data-resource-auth') ? '授权监管'
+        : (activeMenu === 'redev-agreement-upload' || activeMenu === 'scene-application') ? '产品再开发管理'
+          : (activeMenu === 'product-subscription-supervision' || activeMenu === 'subscription-order-supervision' || activeMenu === 'redev-data-product-supervision' || activeMenu === 'pending-data-resource-catalog' || activeMenu === 'pending-data-resource-auth') ? '授权监管'
           : (activeMenu === 'institution-supervision' || activeMenu === 'business-overview') ? '其他'
           : activeMenu === 'demand-management' ? '需求管理'
             : (activeMenu === 'process-management' || activeMenu === 'process-form' || activeMenu === 'process-category') ? '流程管理'
@@ -512,7 +534,12 @@ const Layout = ({ children, activeMenu, breadcrumb, role, onRoleChange, onAuthRe
     return (
       <main className="main-content main-content-spa-embedded">
         {topHeaderNode}
-        {title && <div className="page-header"><h1 className="page-title">{title}</h1></div>}
+        {title && (
+          <div className="page-header">
+            {titleExtra}
+            <h1 className="page-title">{title}</h1>
+          </div>
+        )}
         {children}
         {pageModalsNode}
       </main>
@@ -563,7 +590,7 @@ const Layout = ({ children, activeMenu, breadcrumb, role, onRoleChange, onAuthRe
                     className={'nav-top-link' + (effectiveActiveMenu === entry.key ? ' active' : '')}
                     href={entry.href}
                     title={entry.label}
-                    onClick={(e) => { if (!entry.external) handleSpaNavClick(e, entry.key); }}
+                    onClick={(e) => { if (!entry.external && !entry.standalone) handleSpaNavClick(e, entry.key); }}
                     {...(entry.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                   >
                     <span className="nav-icon"><Icon aria-hidden="true" /></span>
@@ -621,7 +648,12 @@ const Layout = ({ children, activeMenu, breadcrumb, role, onRoleChange, onAuthRe
       ) : (
         <main className="main-content">
           {topHeaderNode}
-          {title && <div className="page-header"><h1 className="page-title">{title}</h1></div>}
+          {title && (
+          <div className="page-header">
+            {titleExtra}
+            <h1 className="page-title">{title}</h1>
+          </div>
+        )}
           {children}
           {loadingModuleKey && (
             <div className="spa-switch-loading-mask">

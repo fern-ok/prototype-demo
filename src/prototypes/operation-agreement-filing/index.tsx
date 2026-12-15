@@ -5,7 +5,7 @@
  * 运营协议备案页面，支持实施机构、数据管理部门两种角色视图
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, HelpCircle, Paperclip, ShieldCheck } from 'lucide-react';
 import Layout from '../../common/Layout';
 import PasswordGuard from '../../common/PasswordGuard';
@@ -45,6 +45,21 @@ interface OperationAgreement {
   meetingMinutesFile?: string;
   otherFile?: string;
   remark?: string;
+  /** 当前协议版本号，初始为 1，每次续期 +1 */
+  version?: number;
+  /** 历史版本记录（续期时把当前期限推入），仅供查看展示 */
+  history?: AgreementHistoryEntry[];
+}
+
+/** 运营协议历史版本条目（续期后生成，原记录保留可追溯） */
+interface AgreementHistoryEntry {
+  version: number;
+  startDate: string;
+  endDate: string;
+  agreement: string;
+  meetingMinutesFile: string;
+  otherFile: string;
+  filingTime: string;
 }
 
 interface AgreementFormData {
@@ -252,6 +267,20 @@ const formatAuthPeriod = (startDate?: string, endDate?: string) => {
   return `${start || '-'} 至 ${end || '-'}`;
 };
 
+/** 今日日期（yyyy-MM-dd），用于限制续期后的授权开始日期不得早于今日 */
+const todayStr = () => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+/** 生成演示用的当前时间文本，格式 yyyy-MM-dd HH:mm:ss */
+const formatNow = () => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
+
 const createEmptyForm = (): AgreementFormData => ({
   opOrg: OP_ORG_NAME,
   agreement: '',
@@ -282,11 +311,15 @@ const OriginalComponent = () => {
 
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [records, setRecords] = useState<OperationAgreement[]>(agreementSeed);
+  /** 页面顶部消息提示（续期成功后展示，3 秒自动消失） */
+  const [message, setMessage] = useState('');
 
   // 弹窗状态
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showChangeModal, setShowChangeModal] = useState(false);
+  const [showRenewModal, setShowRenewModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
   const [showEvidenceModal, setShowEvidenceModal] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -297,6 +330,21 @@ const OriginalComponent = () => {
   const [editMode, setEditMode] = useState<'edit' | 'change'>('edit');
   const [selectedRole, setSelectedRole] = useState('实施机构');
 
+  // 续期弹窗表单
+  const [renewStart, setRenewStart] = useState('');
+  const [renewEnd, setRenewEnd] = useState('');
+  /** 新运营协议 / 新会议纪要 / 新其他证明材料，均为选填，未上传沿用原文件 */
+  const [renewAgreementFile, setRenewAgreementFile] = useState('');
+  const [renewMeetingFile, setRenewMeetingFile] = useState('');
+  const [renewOtherFile, setRenewOtherFile] = useState('');
+  const [renewError, setRenewError] = useState('');
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(''), 3000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
   // 确认弹窗状态
   const [confirmResult, setConfirmResult] = useState('');
   const [confirmOpinion, setConfirmOpinion] = useState('');
@@ -306,7 +354,7 @@ const OriginalComponent = () => {
   const isDeptRole = selectedRole === '数据管理部门';
 
   const filteredRecords = useMemo(() => {
-    return agreementSeed.filter(record => {
+    return records.filter(record => {
       if (searchStatus && record.status !== searchStatus) return false;
       if (searchOrg && !record.opOrg.includes(searchOrg)) return false;
       if (searchRegion && record.region !== searchRegion) return false;
@@ -319,7 +367,7 @@ const OriginalComponent = () => {
       if (searchCreateTimeEnd && record.createTime > searchCreateTimeEnd + ' 23:59:59') return false;
       return true;
     });
-  }, [searchStatus, searchOrg, searchRegion, searchAuthType, searchDomain, searchAgreement, searchImplOrg, searchOpOrg, searchCreateTimeStart, searchCreateTimeEnd]);
+  }, [records, searchStatus, searchOrg, searchRegion, searchAuthType, searchDomain, searchAgreement, searchImplOrg, searchOpOrg, searchCreateTimeStart, searchCreateTimeEnd]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
@@ -332,9 +380,11 @@ const OriginalComponent = () => {
   };
 
   // 操作按钮权限规则
-  // 实施机构：已备案→查看、查看存证、变更；待省级确认→查看；省级退回→查看、编辑（拥有运营协议备案功能）
+  // 实施机构：已备案→查看、查看存证、续期、变更；待省级确认→查看；省级退回→查看、编辑（拥有运营协议备案功能）
   // 数据管理部门：待省级确认→查看、确认；已备案→查看、查看存证；省级退回→查看
   const hasViewEvidence = (record: OperationAgreement) => record.status === '已备案';
+  /** 续期：已备案的记录才可续期，仅实施机构可操作 */
+  const hasRenew = (record: OperationAgreement) => isImplRole && record.status === '已备案';
   const hasChange = (record: OperationAgreement) => isImplRole && record.status === '已备案';
   const hasEdit = (record: OperationAgreement) => isImplRole && record.status === '省级退回';
   const hasConfirm = (record: OperationAgreement) => isDeptRole && record.status === '待省级确认';
@@ -410,6 +460,121 @@ const OriginalComponent = () => {
     setCurrentRecord(record);
     setViewTab('apply');
     setShowViewModal(true);
+  };
+
+  /** 打开续期弹窗：清空上次填写内容 */
+  const handleRenew = (record: OperationAgreement) => {
+    setCurrentRecord(record);
+    setRenewStart('');
+    setRenewEnd('');
+    setRenewAgreementFile('');
+    setRenewMeetingFile('');
+    setRenewOtherFile('');
+    setRenewError('');
+    setShowRenewModal(true);
+  };
+
+  /** 续期可选起始日期下限：原授权结束日与今日取较晚者（授权不断档，且不得回填历史） */
+  const renewStartMin = currentRecord
+    ? (currentRecord.endDate && currentRecord.endDate > todayStr() ? currentRecord.endDate : todayStr())
+    : todayStr();
+
+  const handleRenewStartChange = (value: string) => {
+    setRenewStart(value);
+    setRenewError('');
+    if (!value || !currentRecord) return;
+    if (currentRecord.endDate && value < currentRecord.endDate) {
+      setRenewError(`新授权开始日期不得早于原授权结束日期 ${currentRecord.endDate}`);
+    } else if (value < todayStr()) {
+      setRenewError('新授权开始日期不得早于今日');
+    } else if (renewEnd && value >= renewEnd) {
+      setRenewError('新授权结束日期必须晚于新授权开始日期');
+    }
+  };
+
+  const handleRenewEndChange = (value: string) => {
+    setRenewEnd(value);
+    setRenewError('');
+    if (!value) return;
+    if (renewStart && value <= renewStart) {
+      setRenewError('新授权结束日期必须晚于新授权开始日期');
+    }
+  };
+
+  /** 续期文件统一校验：仅支持 .pdf，单个文件不超过 15MB；通过返回文件名，否则返回 null 并展示错误 */
+  const pickRenewFile = (file: File | undefined, apply: (name: string) => void) => {
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      setRenewError('仅支持 .pdf 格式文件');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setRenewError('单个文件不能超过 15MB');
+      return;
+    }
+    setRenewError('');
+    apply(file.name);
+  };
+
+  const handleRenewAgreementFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    pickRenewFile(e.target.files?.[0], setRenewAgreementFile);
+  };
+  const handleRenewMeetingFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    pickRenewFile(e.target.files?.[0], setRenewMeetingFile);
+  };
+  const handleRenewOtherFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    pickRenewFile(e.target.files?.[0], setRenewOtherFile);
+  };
+
+  const handleRenewSubmit = () => {
+    if (!currentRecord) return;
+    if (!renewStart || !renewEnd) {
+      setRenewError('请选择新授权期限');
+      return;
+    }
+    if (currentRecord.endDate && renewStart < currentRecord.endDate) {
+      setRenewError(`新授权开始日期不得早于原授权结束日期 ${currentRecord.endDate}`);
+      return;
+    }
+    if (renewStart < todayStr()) {
+      setRenewError('新授权开始日期不得早于今日');
+      return;
+    }
+    if (renewEnd <= renewStart) {
+      setRenewError('新授权结束日期必须晚于新授权开始日期');
+      return;
+    }
+    const targetId = currentRecord.id;
+    const newVersion = (currentRecord.version || 1) + 1;
+    const newStart = renewStart;
+    const newEnd = renewEnd;
+    // 未上传的新文件沿用原文件
+    const newAgreement = renewAgreementFile || currentRecord.agreement;
+    const newMeeting = renewMeetingFile || currentRecord.meetingMinutesFile || '';
+    const newOther = renewOtherFile || currentRecord.otherFile || '';
+    setRecords(prev => prev.map(r => r.id === targetId ? {
+      ...r,
+      version: newVersion,
+      history: [...(r.history || []), {
+        version: r.version || 1,
+        startDate: r.startDate || '',
+        endDate: r.endDate || '',
+        agreement: r.agreement,
+        meetingMinutesFile: r.meetingMinutesFile || '',
+        otherFile: r.otherFile || '',
+        filingTime: r.filingTime
+      }],
+      startDate: newStart,
+      endDate: newEnd,
+      agreement: newAgreement,
+      meetingMinutesFile: newMeeting,
+      otherFile: newOther,
+      // 续期后的运营协议需重新走省级确认备案
+      status: '待省级确认',
+      filingTime: '-'
+    } : r));
+    setShowRenewModal(false);
+    setMessage(`运营协议续期成功，已生成 v${newVersion} 版本，待省级确认备案`);
   };
 
   const handleViewEvidence = (record: OperationAgreement) => {
@@ -672,6 +837,86 @@ const OriginalComponent = () => {
     </div>
   );
 
+  /** 运营协议备案续期弹窗：原备案信息只读回显，新授权期限必填且不早于原结束日与今日，新协议非必填 */
+  const renderRenewModal = () => currentRecord && (
+    <div className="modal-overlay" onClick={() => setShowRenewModal(false)}>
+      <div className="modal-medium filing-form-modal" onClick={(event) => event.stopPropagation()}>
+        <div className="modal-header">
+          <h3>运营协议备案续期</h3>
+          <button className="modal-close" onClick={() => setShowRenewModal(false)}>×</button>
+        </div>
+        <div className="modal-body filing-form-body">
+          <div className="form-group-title">原备案信息</div>
+          <div className="view-info-table renew-info-table">
+            <div className="info-cell"><span className="info-label">运营机构</span><span className="info-value">{currentRecord.opOrg}</span></div>
+            <div className="info-cell"><span className="info-label">领域名称</span><span className="info-value">{currentRecord.domain} · {currentRecord.authType}</span></div>
+            <div className="info-cell"><span className="info-label">原授权期限</span><span className="info-value">{formatAuthPeriod(currentRecord.startDate, currentRecord.endDate)}（v{currentRecord.version || 1}）</span></div>
+            <div className="info-cell"><span className="info-label">原运营协议</span><span className="info-value">{currentRecord.agreement}</span></div>
+            <div className="info-cell"><span className="info-label">会议纪要</span><span className="info-value">{currentRecord.meetingMinutesFile || '-'}</span></div>
+            <div className="info-cell"><span className="info-label">其他证明材料</span><span className="info-value">{currentRecord.otherFile || '-'}</span></div>
+          </div>
+          <div className="form-group-title">
+            续期信息
+            <span className="form-group-note">支持格式: .pdf 单个文件不能超过15MB</span>
+          </div>
+          <div className="form-grid">
+            <div className="form-item">
+              <label><span className="required">*</span> 新授权期限</label>
+              <div className="date-range-wrapper">
+                <input
+                  type="date"
+                  value={renewStart}
+                  min={renewStartMin}
+                  onChange={(e) => handleRenewStartChange(e.target.value)}
+                  className={renewError ? 'has-error' : ''}
+                  aria-label="新授权开始日期"
+                />
+                <span className="date-range-separator">至</span>
+                <input
+                  type="date"
+                  value={renewEnd}
+                  min={renewStart || renewStartMin}
+                  onChange={(e) => handleRenewEndChange(e.target.value)}
+                  className={renewError ? 'has-error' : ''}
+                  aria-label="新授权结束日期"
+                />
+              </div>
+              <span className="field-hint-text">
+                新授权开始日期不得早于原授权结束日期 {currentRecord.endDate || '-'}，且不得早于今日
+              </span>
+            </div>
+            <div className="form-item">
+              <label>新运营协议</label>
+              <input type="file" accept="application/pdf" onChange={handleRenewAgreementFileChange} />
+              <span className="field-hint-text">
+                {renewAgreementFile || '选填，未上传时沿用原协议文件'}
+              </span>
+            </div>
+            <div className="form-item">
+              <label>新会议纪要</label>
+              <input type="file" accept="application/pdf" onChange={handleRenewMeetingFileChange} />
+              <span className="field-hint-text">
+                {renewMeetingFile || '选填，未上传时沿用原会议纪要'}
+              </span>
+            </div>
+            <div className="form-item">
+              <label>新其他证明材料</label>
+              <input type="file" accept="application/pdf" onChange={handleRenewOtherFileChange} />
+              <span className="field-hint-text">
+                {renewOtherFile || '选填，未上传时沿用原其他证明材料'}
+              </span>
+            </div>
+          </div>
+          {renewError && <div className="renew-error">{renewError}</div>}
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-default" onClick={() => setShowRenewModal(false)}>取消</button>
+          <button className="btn btn-primary" onClick={handleRenewSubmit}>确定</button>
+        </div>
+      </div>
+    </div>
+  );
+
   const renderViewModal = () => currentRecord && (
     <div className="modal-overlay" onClick={() => setShowViewModal(false)}>
       <div className="modal-large view-modal" onClick={(event) => event.stopPropagation()}>
@@ -712,6 +957,47 @@ const OriginalComponent = () => {
                 <div className="info-cell"><span className="info-label">会议纪要</span><span className="info-value"><span className="file-line"><span className="file-chip"><Paperclip size={12} />{currentRecord.meetingMinutesFile || '-'}</span><ShieldCheck size={14} className="file-shield" /></span></span></div>
                 <div className="info-cell"><span className="info-label">其他证明材料</span><span className="info-value"><span className="file-line"><span className="file-chip"><Paperclip size={12} />{currentRecord.otherFile || '-'}</span><ShieldCheck size={14} className="file-shield" /></span></span></div>
               </div>
+
+              {/* 版本历史：仅续期过的记录展示 */}
+              {currentRecord.history && currentRecord.history.length > 0 && (
+                <>
+                  <h4 className="section-title"><span className="title-bar"></span>版本历史</h4>
+                  <div className="audit-table-wrapper">
+                    <table className="audit-table">
+                      <thead>
+                        <tr>
+                          <th>版本</th>
+                          <th>授权期限</th>
+                          <th>运营协议</th>
+                          <th>会议纪要</th>
+                          <th>其他证明材料</th>
+                          <th>备案时间</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {currentRecord.history.map(item => (
+                          <tr key={item.version}>
+                            <td>v{item.version}</td>
+                            <td>{formatAuthPeriod(item.startDate, item.endDate)}</td>
+                            <td>{item.agreement}</td>
+                            <td>{item.meetingMinutesFile || '-'}</td>
+                            <td>{item.otherFile || '-'}</td>
+                            <td>{item.filingTime || '-'}</td>
+                          </tr>
+                        ))}
+                        <tr>
+                          <td>v{currentRecord.version || 1}（当前）</td>
+                          <td>{formatAuthPeriod(currentRecord.startDate, currentRecord.endDate)}</td>
+                          <td>{currentRecord.agreement}</td>
+                          <td>{currentRecord.meetingMinutesFile || '-'}</td>
+                          <td>{currentRecord.otherFile || '-'}</td>
+                          <td>{currentRecord.filingTime || '-'}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
 
               {/* 情况说明 */}
               <h4 className="section-title"><span className="title-bar"></span>情况说明</h4>
@@ -1011,6 +1297,7 @@ const OriginalComponent = () => {
                       <button className="action-btn" onClick={() => handleView(record)}>查看</button>
                       {hasConfirm(record) && <button className="action-btn" onClick={() => handleConfirm(record)}>确认</button>}
                       {hasViewEvidence(record) && <button className="action-btn" onClick={() => handleViewEvidence(record)}>查看存证</button>}
+                      {hasRenew(record) && <button className="action-btn" onClick={() => handleRenew(record)}>续期</button>}
                       {hasChange(record) && <button className="action-btn" onClick={() => handleChange(record)}>变更</button>}
                       {hasEdit(record) && <button className="action-btn" onClick={() => handleEdit(record)}>编辑</button>}
                     </div>
@@ -1062,6 +1349,7 @@ const OriginalComponent = () => {
       >
         {hasPermission ? (
           <>
+            {message && <div className="filing-message" role="alert">{message}</div>}
             {renderFilterSection()}
             {renderTable()}
           </>
@@ -1077,6 +1365,7 @@ const OriginalComponent = () => {
       {showAddModal && renderFormModal('运营协议备案', true, true)}
       {showEditModal && renderFormModal('运营协议备案编辑', true, false)}
       {showChangeModal && renderFormModal('运营协议备案变更', true, false)}
+      {showRenewModal && renderRenewModal()}
       {showViewModal && renderViewModal()}
       {showEvidenceModal && renderEvidenceModal()}
       {showConfirmModal && renderConfirmModal()}

@@ -12,6 +12,7 @@ import changeLogContent from './change.md?raw';
 import messageTemplateTable from '../../database/message-templates.json';
 import PasswordGuard from '../../common/PasswordGuard';
 import AuthRecordViewModal from '../../common/AuthRecordViewModal';
+import AuthPeriodSwitch, { PeriodToast, expiredReviewReason } from '../../common/AuthPeriodSwitch';
 import './style.css';
 import '../../common/backend-list.css';
 
@@ -235,6 +236,16 @@ const OriginalComponent = () => {
   const [recheckForm, setRecheckForm] = useState({ recheckResult: '', recheckOpinion: '' });
   const [recheckErrors, setRecheckErrors] = useState<Record<string, string>>({});
 
+  // 演示条件：运营协议授权期限是否已过期（过期时仅能审核不通过，并自动填充原因）
+  const [periodExpired, setPeriodExpired] = useState(false);
+  const [periodToast, setPeriodToast] = useState('');
+
+  useEffect(() => {
+    if (!periodToast) return;
+    const timer = setTimeout(() => setPeriodToast(''), 3000);
+    return () => clearTimeout(timer);
+  }, [periodToast]);
+
   const pendingRecords = useMemo(() => records.filter(r => r.reviewStatus === '待复审'), [records]);
   const processedRecords = useMemo(() => records.filter(r => PROCESSED_STATUSES.includes(r.reviewStatus)), [records]);
 
@@ -300,7 +311,10 @@ const OriginalComponent = () => {
 
   const handleRecheck = (record: ResourceRecord) => {
     setCurrentRecord(record);
-    setRecheckForm({ recheckResult: '', recheckOpinion: '' });
+    // 授权期限已过期：结果默认填充「复审不通过」且不可修改，原因同步自动填充
+    setRecheckForm(periodExpired
+      ? { recheckResult: '复审不通过', recheckOpinion: expiredReviewReason() }
+      : { recheckResult: '', recheckOpinion: '' });
     setRecheckErrors({});
     setShowRecheckModal(true);
   };
@@ -550,11 +564,12 @@ const OriginalComponent = () => {
             <label>复审结果 <span className="required">*</span></label>
             <select
               value={recheckForm.recheckResult}
+              disabled={periodExpired}
               onChange={(e) => {
                 setRecheckForm(prev => ({ ...prev, recheckResult: e.target.value }));
                 if (recheckErrors.recheckResult) setRecheckErrors({});
               }}
-              className={recheckErrors.recheckResult ? 'has-error' : ''}
+              className={(recheckErrors.recheckResult ? 'has-error ' : '') + (periodExpired ? 'is-locked' : '')}
             >
               <option value="">请选择</option>
               {RECHECK_RESULTS.map(r => <option key={r} value={r}>{r}</option>)}
@@ -591,6 +606,8 @@ const OriginalComponent = () => {
       changeLogContent={changeLogContent}
       notificationTemplates={notificationTemplates}
     >
+      <AuthPeriodSwitch expired={periodExpired} onChange={(v) => { setPeriodExpired(v); setPeriodToast(''); }} />
+      <PeriodToast text={periodToast} />
       {activeTab === 'pending' ? renderPendingFilter() : renderProcessedFilter()}
 
       <div className="tabs-section">

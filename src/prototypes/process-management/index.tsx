@@ -7,13 +7,13 @@
  * 左侧为流程分类树（最多三级，仅用于筛选）；
  * 右侧为流程名称、状态、更新时间检索区；列表展示流程名称、分类、版本、描述、状态、
  * 更新时间，行操作提供设计、编辑、删除、发布/取消发布、历史、复制，并带分页组件。
- * 主版本数 > 1 时，行内「历史」不再弹窗，而是将右侧列表区域替换为历史版本视图：
+ * 行内「历史」将右侧列表区域替换为流程历史版本列表页（不再弹窗）：
  * 流程名称 / 更新时间检索 + 版本列表（序号、流程名称、所属分类、描述、更新时间、版本、
  * 操作：预览 / 设为主版本），可返回主列表。
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Eye, Plus, Search, Star, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Plus, Search, Trash2, X } from 'lucide-react';
 import Layout from '../../common/Layout';
 import PasswordGuard from '../../common/PasswordGuard';
 import specContent from './spec.md?raw';
@@ -63,7 +63,6 @@ type QueryState = { keyword: string; status: string; start: string; end: string 
 type ModalState =
   | { kind: 'model'; id?: number }
   | { kind: 'delete-model'; id: number }
-  | { kind: 'history'; id: number }
   | null;
 
 const STATUS_OPTIONS: FlowStatus[] = ['已发布', '待发布'];
@@ -256,13 +255,12 @@ type ModalShellProps = {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  wide?: boolean;
 };
 
-const ModalShell = ({ title, onClose, children, footer, wide }: ModalShellProps) => (
+const ModalShell = ({ title, onClose, children, footer }: ModalShellProps) => (
   <div className="pm-modal-mask" role="presentation" onMouseDown={onClose}>
     <section
-      className={'pm-modal' + (wide ? ' pm-modal-wide' : '')}
+      className="pm-modal"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -277,6 +275,197 @@ const ModalShell = ({ title, onClose, children, footer, wide }: ModalShellProps)
     </section>
   </div>
 );
+
+/* ------------------------- 历史版本：流程结构图预览 ------------------------- */
+/** 结构图固定渲染尺寸（px），供拖动边界计算 */
+const FLOW_SVG_WIDTH = 860;
+const FLOW_SVG_HEIGHT = 269;
+
+/** 历史列表空数据缺省图：打开的浅灰空纸箱（内联 SVG，无外部资源） */
+const EmptyDataIllustration = () => (
+  <svg className="pm-empty-illustration" viewBox="0 0 160 132" role="img" aria-label="暂无数据">
+    {/* 地面淡影 */}
+    <ellipse cx="80" cy="118" rx="50" ry="5" fill="#f1f5fa" />
+    {/* 顶部两片斜向张开的大盖（绘于盒身之后，下部被盒身遮住） */}
+    <polygon points="44,64 82,58 56,14 14,32" fill="#fafbfd" />
+    <polygon points="82,58 120,56 142,28 100,16" fill="#eff3fa" />
+    <polygon points="120,56 142,28 133,37" fill="#dfe7f2" />
+    {/* 盒身：右侧面 + 正面 + 盒口内壁 */}
+    <polygon points="102,64 120,56 120,110 102,118" fill="#e2e9f3" />
+    <polygon points="44,64 102,64 102,118 44,118" fill="#f7f9fd" />
+    <polygon points="44,64 102,64 120,56 62,56" fill="#eef2f9" />
+    {/* 两侧向外翻开的小耳盖 */}
+    <polygon points="44,64 22,72 22,86 44,80" fill="#e8edf6" />
+    <polygon points="120,56 144,64 144,78 120,70" fill="#f1f5fb" />
+  </svg>
+);
+
+/** 版本结构图（bpmn-js 风格）：开始 → 提交备案 → 审核 → 审核结论网关 → 结束，含退回回环 */
+const FlowPreviewDiagram = () => (
+  <svg className="pm-flow-diagram" viewBox="0 0 860 269" role="img" aria-label="流程结构图">
+    <defs>
+      <marker id="pm-flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="#1a2943" />
+      </marker>
+    </defs>
+    <g fill="none" stroke="#1a2943" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
+      {/* 主干连线 */}
+      <line x1="185" y1="150" x2="236" y2="150" markerEnd="url(#pm-flow-arrow)" />
+      <line x1="406" y1="150" x2="428" y2="150" markerEnd="url(#pm-flow-arrow)" />
+      <line x1="598" y1="150" x2="634" y2="150" markerEnd="url(#pm-flow-arrow)" />
+      <line x1="670" y1="150" x2="716" y2="150" markerEnd="url(#pm-flow-arrow)" />
+      {/* 审核不通过：网关退回「实施机构提交备案」 */}
+      <path d="M636,150 V72 H322 V130" markerEnd="url(#pm-flow-arrow)" />
+      {/* 开始 / 结束事件 */}
+      <circle cx="172" cy="150" r="11" />
+      <circle cx="730" cy="150" r="11" strokeWidth="2" />
+      {/* 用户任务节点 */}
+      <rect x="240" y="131" width="164" height="38" rx="8" fill="#fff" />
+      <rect x="432" y="131" width="164" height="38" rx="8" fill="#fff" />
+      {/* 互斥网关（菱形 + 内部叉号） */}
+      <path d="M652,134 L668,150 L652,166 L636,150 Z" fill="#fff" />
+      <path d="M647,145 L657,155 M657,145 L647,155" strokeWidth="1.4" />
+    </g>
+    {/* 任务节点内的小人图标 */}
+    <g fill="none" stroke="#1a2943" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <g transform="translate(254,141) scale(0.62)">
+        <circle cx="12" cy="7" r="4" />
+        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+      </g>
+      <g transform="translate(446,141) scale(0.62)">
+        <circle cx="12" cy="7" r="4" />
+        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+      </g>
+    </g>
+    <g fill="#1f2937" fontSize="13" fontFamily="Microsoft YaHei, PingFang SC, Arial, sans-serif">
+      <text x="280" y="155">实施机构提交备案</text>
+      <text x="472" y="155">数据管理部门审核</text>
+    </g>
+    <g fill="#4b5563" fontSize="12" textAnchor="middle" fontFamily="Microsoft YaHei, PingFang SC, Arial, sans-serif">
+      <text x="172" y="188">发起备案</text>
+      <text x="652" y="188">审核结论</text>
+      <text x="730" y="188">备案通过</text>
+    </g>
+  </svg>
+);
+
+type FlowPreviewModalProps = { version: ModelVersion; onClose: () => void };
+
+type PanDragState = {
+  startX: number;
+  startY: number;
+  baseX: number;
+  baseY: number;
+  cw: number;
+  ch: number;
+};
+
+/** 模型预览弹窗：网格画布 + 版本结构图，无底部操作栏；
+ * 结构图在画布内支持鼠标整体拖动（非滚动条）：画布中心点始终落在结构图内，
+ * 大图可自由平移查看各部分，小图也不会被拖出视口。 */
+const FlowPreviewModal = ({ version, onClose }: FlowPreviewModalProps) => {
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<PanDragState | null>(null);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [panning, setPanning] = useState(false);
+
+  const clampPan = (x: number, y: number, cw: number, ch: number) => ({
+    x: Math.min(Math.max(x, cw / 2 - FLOW_SVG_WIDTH), cw / 2),
+    y: Math.min(Math.max(y, ch / 2 - FLOW_SVG_HEIGHT), ch / 2),
+  });
+
+  // 初始将结构图在画布中居中（图大于画布时偏移为负）
+  useEffect(() => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setPan({ x: (rect.width - FLOW_SVG_WIDTH) / 2, y: (rect.height - FLOW_SVG_HEIGHT) / 2 });
+  }, []);
+
+  // 视口尺寸变化时重新约束拖动边界，避免结构图被完全拖出画布
+  useEffect(() => {
+    const reclamp = () => {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setPan((prev) => clampPan(prev.x, prev.y, rect.width, rect.height));
+    };
+    window.addEventListener('resize', reclamp);
+    return () => window.removeEventListener('resize', reclamp);
+  }, []);
+
+  const handlePanDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    // 阻止拖动时选中结构图文字 / 触发原生拖拽
+    event.preventDefault();
+    window.getSelection()?.removeAllRanges();
+    dragRef.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      baseX: pan.x,
+      baseY: pan.y,
+      cw: rect.width,
+      ch: rect.height,
+    };
+    setPanning(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const handlePanMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const next = clampPan(
+      drag.baseX + event.clientX - drag.startX,
+      drag.baseY + event.clientY - drag.startY,
+      drag.cw,
+      drag.ch,
+    );
+    setPan(next);
+  };
+  const handlePanUp = () => {
+    dragRef.current = null;
+    setPanning(false);
+  };
+
+  return (
+    <div className="pm-modal-mask" role="presentation" onMouseDown={onClose}>
+      <section
+        className="pm-modal pm-modal-flow-preview"
+        role="dialog"
+        aria-modal="true"
+        aria-label="模型预览"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <header>
+          <h2>模型预览</h2>
+          <button className="pm-icon-button" type="button" onClick={onClose} title="关闭"><X size={18} /></button>
+        </header>
+        <div className="pm-modal-body pm-preview-body">
+          <div
+            ref={canvasRef}
+            className={'pm-flow-preview-canvas' + (panning ? ' pm-flow-panning' : '')}
+            onPointerDown={handlePanDown}
+            onPointerMove={handlePanMove}
+            onPointerUp={handlePanUp}
+            onPointerCancel={handlePanUp}
+          >
+            <div className="pm-flow-world" style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}>
+              <FlowPreviewDiagram />
+            </div>
+          </div>
+          {/* 原版本文字信息按需求隐藏处理：代码保留，便于后续恢复 */}
+          <div className="pm-hist-preview" style={{ display: 'none' }}>
+            <p style={{ display: 'none' }}><span>模型 key</span>{version.key}</p>
+            <p><span>流程名称</span>{version.name}</p>
+            <p><span>所属分类</span>{version.category}</p>
+            <p><span>版本</span>V{version.version}</p>
+            <p><span>操作</span>{version.action}</p>
+            <p><span>更新时间</span>{version.updatedAt}</p>
+            <p className="pm-hist-preview-desc"><span>描述</span>{version.description || '-'}</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+};
 
 const OriginalComponent = () => {
   const [role, setRole] = useState('数据基础设施运营方');
@@ -381,7 +570,13 @@ const OriginalComponent = () => {
     if (!historyModel) return [];
     const kwKey = histQuery.key.trim().toLowerCase();
     const kwName = histQuery.name.trim().toLowerCase();
-    return historyModel.versions
+    // 防御：同一版本号只保留一条快照，避免重复版本进入历史列表、也避免 tr key 冲突
+    const uniqueVersions = historyModel.versions.filter(
+      (v, index, arr) => arr.findIndex((item) => item.version === v.version) === index
+    );
+    return uniqueVersions
+      // 互斥：主版本不出现在历史列表中（只有一个版本时打开历史列表为空）
+      .filter((v) => v.version !== historyModel.version)
       .filter((v) => {
         if (kwKey && !v.key.toLowerCase().includes(kwKey)) return false;
         if (kwName && !v.name.toLowerCase().includes(kwName)) return false;
@@ -482,13 +677,18 @@ const OriginalComponent = () => {
       setActiveCategory('all');
       setCurrentPage(1);
     } else {
-      // 编辑保存生成新版本快照，主版本号 +1
-      setModels((items) => items.map((item) => item.id === editId ? {
-        ...item, name, category, description, updatedAt: time,
-        version: item.version + 1,
-        versions: [...item.versions, { version: item.version + 1, key: item.key, name, category, description, action: '编辑流程信息', updatedAt: time }],
-        history: [{ version: item.version + 1, action: '编辑流程信息', operator: '系统管理员', time }, ...item.history]
-      } : item));
+      // 编辑保存生成新版本快照：版本号取「当前主版本 + 所有历史版本」的最大值 +1，
+      // 避免设为主版本后再编辑时与既有历史版本号冲突（产生重复版本脏数据）
+      setModels((items) => items.map((item) => {
+        if (item.id !== editId) return item;
+        const nextVersion = Math.max(item.version, ...item.versions.map((v) => v.version)) + 1;
+        return {
+          ...item, name, category, description, updatedAt: time,
+          version: nextVersion,
+          versions: [...item.versions, { version: nextVersion, key: item.key, name, category, description, action: '编辑流程信息', updatedAt: time }],
+          history: [{ version: nextVersion, action: '编辑流程信息', operator: '系统管理员', time }, ...item.history]
+        };
+      }));
       setToast('保存成功，已生成新版本');
     }
     setModal(null);
@@ -536,21 +736,17 @@ const OriginalComponent = () => {
   };
 
   /* ------------------------- 历史版本视图 ------------------------- */
-  // 版本 > 1 时「历史」替换右侧列表区域；版本 = 1 仍使用弹窗
+  // 点击「历史」统一进入流程历史版本列表页（替换右侧列表区域）
   const openHistory = (item: FlowModel) => {
-    if (item.version > 1) {
-      setHistoryModelId(item.id);
-      setHistKeyWord('');
-      setHistNameWord('');
-      setHistStartDate('');
-      setHistEndDate('');
-      setHistQuery({ key: '', name: '', start: '', end: '' });
-      setHistPage(1);
-      setHistChecked([]);
-      setHistJumpPage('');
-    } else {
-      setModal({ kind: 'history', id: item.id });
-    }
+    setHistoryModelId(item.id);
+    setHistKeyWord('');
+    setHistNameWord('');
+    setHistStartDate('');
+    setHistEndDate('');
+    setHistQuery({ key: '', name: '', start: '', end: '' });
+    setHistPage(1);
+    setHistChecked([]);
+    setHistJumpPage('');
   };
 
   const exitHistory = () => {
@@ -605,17 +801,17 @@ const OriginalComponent = () => {
 
   const setMainVersion = (target: ModelVersion) => {
     if (!historyModel || target.version === historyModel.version) return;
-    const time = formatNow();
-    setModels((items) => items.map((item) => item.id === historyModel.id ? {
-      ...item,
-      version: target.version,
-      name: target.name,
-      category: target.category,
-      description: target.description,
-      updatedAt: time,
-      history: [{ version: target.version, action: '设为主版本', operator: '系统管理员', time }, ...item.history]
-    } : item));
-    setToast(`已将 V${target.version} 设为主版本`);
+    // 互斥切换：只把「主版本指针」指向所选历史版本，版本快照集合保持不变。
+    // 原实现会额外插入一条与原主版本同号的 oldMain 快照，导致历史列表出现重复版本号
+    // （两个 3）、缺失中间版本，并因 tr key 重复造成 DOM 复用错乱串到主列表；
+    // 同时不再改写模型的名称/描述/更新时间，避免历史草稿名与当前时间戳污染主列表。
+    setModels((items) => items.map((item) => {
+      if (item.id !== historyModel.id) return item;
+      if (!item.versions.some((v) => v.version === target.version)) return item;
+      return { ...item, version: target.version };
+    }));
+    exitHistory();
+    setToast(`已将版本 ${target.version} 设为主版本`);
   };
 
   const jumpToHistPage = () => {
@@ -641,13 +837,17 @@ const OriginalComponent = () => {
 
   const isEditModel = modal?.kind === 'model' && modal.id !== undefined;
   const deleteModelTarget = modal?.kind === 'delete-model' ? models.find((item) => item.id === modal.id) : undefined;
-  const historyModalModel = modal?.kind === 'history' ? models.find((item) => item.id === modal.id) : undefined;
 
   return <>
     <Layout
       activeMenu="process-management"
-      breadcrumb="流程设计"
-      title="流程设计"
+      breadcrumb={historyModel ? '流程历史' : '流程设计'}
+      title={historyModel ? '流程历史' : '流程设计'}
+      titleExtra={historyModel ? (
+        <button className="pm-header-back" type="button" onClick={exitHistory} title="返回流程设计" aria-label="返回流程设计">
+          <ArrowLeft size={18} aria-hidden="true" />
+        </button>
+      ) : undefined}
       role={role}
       onRoleChange={setRole}
       roleOptions={['数据基础设施运营方']}
@@ -752,22 +952,6 @@ const OriginalComponent = () => {
             </section>
 
             <section className="table-section pm-table-section">
-              <div className="pm-hist-toolbar">
-                <button className="pm-hist-back" type="button" onClick={exitHistory}>
-                  <ChevronLeft size={14} aria-hidden="true" />返回列表
-                </button>
-                <span className="pm-hist-title">
-                  历史版本：<b>{historyModel.name}</b>　当前主版本 V{historyModel.version}
-                </span>
-                <button
-                  className="pm-hist-delete-btn"
-                  type="button"
-                  disabled={histChecked.length === 0}
-                  onClick={removeHistVersions}
-                >
-                  <Trash2 size={14} aria-hidden="true" />删除{histChecked.length > 0 ? `（${histChecked.length}）` : ''}
-                </button>
-              </div>
               <div className="table-wrapper">
                 <table className="data-table pm-hist-table">
                   <colgroup>
@@ -781,7 +965,7 @@ const OriginalComponent = () => {
                   </colgroup>
                   <thead>
                     <tr>
-                      <th className="pm-index">#</th>
+                      <th className="pm-index">序号</th>
                       <th>流程名称</th>
                       <th>所属分类</th>
                       <th>描述</th>
@@ -792,35 +976,31 @@ const OriginalComponent = () => {
                   </thead>
                   <tbody>
                     {histPageVersions.length ? histPageVersions.map((v, index) => (
-                      <tr key={v.version}>
+                      <tr key={`${v.version}-${v.updatedAt}`}>
                         <td className="pm-index">{(histSafePage - 1) * histPageSize + index + 1}</td>
                         <td className="pm-name" title={v.name}>{v.name}</td>
                         <td>{v.category}</td>
                         <td className="pm-desc" title={v.description}>{v.description || '-'}</td>
                         <td className="pm-hist-time" title={v.updatedAt}>{v.updatedAt}</td>
-                        <td className="pm-hist-version">
-                          V{v.version}
-                          {v.version === historyModel.version && <span className="pm-hist-main-tag">主版本</span>}
-                        </td>
+                        <td className="pm-hist-version">{v.version}</td>
                         <td className="action-cell">
                           <div className="pm-hist-actions">
                             <button className="pm-hist-action-btn" type="button" onClick={() => setPreviewVersion(v)}>
-                              <Eye size={13} aria-hidden="true" />预览
+                              预览
                             </button>
-                            {v.version === historyModel.version ? (
-                              <span className="pm-hist-action-btn pm-hist-action-current" title="当前主版本">
-                                <Star size={13} aria-hidden="true" />设为主版本
-                              </span>
-                            ) : (
-                              <button className="pm-hist-action-btn" type="button" onClick={() => setMainVersion(v)}>
-                                <Star size={13} aria-hidden="true" />设为主版本
-                              </button>
-                            )}
+                            <button className="pm-hist-action-btn" type="button" onClick={() => setMainVersion(v)}>
+                              设为主版本
+                            </button>
                           </div>
                         </td>
                       </tr>
                     )) : (
-                      <tr><td colSpan={7} className="pm-empty">暂无匹配的历史版本</td></tr>
+                      <tr>
+                        <td colSpan={7} className="pm-hist-empty">
+                          <EmptyDataIllustration />
+                          <div className="pm-hist-empty-text">暂无数据</div>
+                        </td>
+                      </tr>
                     )}
                   </tbody>
                 </table>
@@ -944,7 +1124,7 @@ const OriginalComponent = () => {
                       </td>
                     </tr>
                   )) : (
-                    <tr><td colSpan={8} className="pm-empty">暂无匹配的流程模型</td></tr>
+                    <tr><td colSpan={8} className="pm-empty">暂无匹配的流程</td></tr>
                   )}
                 </tbody>
               </table>
@@ -1036,65 +1216,18 @@ const OriginalComponent = () => {
         onClose={closeModal}
         footer={<>
           <button className="btn btn-default" type="button" onClick={closeModal}>取消</button>
-          <button className="btn pm-btn-danger" type="button" onClick={removeModel}>确定</button>
+          <button className="btn btn-primary" type="button" onClick={removeModel}>确定</button>
         </>}
       >
         <div className="pm-delete-text">
-          确定要删除流程模型「<b>{deleteModelTarget?.name}</b>」吗？
-          <small>删除后该流程模型不可恢复</small>
+          确定要删除流程「<b>{deleteModelTarget?.name}</b>」吗？
         </div>
       </ModalShell>
     )}
 
-    {/* 版本历史 */}
-    {modal?.kind === 'history' && (
-      <ModalShell
-        title="版本历史"
-        onClose={closeModal}
-        wide
-        footer={<button className="btn btn-primary" type="button" onClick={closeModal}>关闭</button>}
-      >
-        <div className="pm-history-head">
-          流程名称：<b>{historyModalModel?.name}</b>　当前版本：<b>V{historyModalModel?.version}</b>
-        </div>
-        <div className="table-wrapper">
-          <table className="data-table pm-history-table">
-            <thead>
-              <tr><th style={{ width: 80 }}>版本</th><th style={{ width: 130 }}>操作</th><th style={{ width: 110 }}>操作人</th><th>时间</th></tr>
-            </thead>
-            <tbody>
-              {(historyModalModel?.history ?? []).map((entry, index) => (
-                <tr key={`${entry.time}-${index}`}>
-                  <td>V{entry.version}</td>
-                  <td>{entry.action}</td>
-                  <td>{entry.operator}</td>
-                  <td>{entry.time}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </ModalShell>
-    )}
-
-    {/* 历史版本预览 */}
+    {/* 历史版本预览：展示所选版本的流程结构图 */}
     {previewVersion && (
-      <ModalShell
-        title={`版本预览（V${previewVersion.version}）`}
-        onClose={() => setPreviewVersion(null)}
-        footer={<button className="btn btn-primary" type="button" onClick={() => setPreviewVersion(null)}>关闭</button>}
-      >
-        <div className="pm-hist-preview">
-          {/* 模型 key 按需求隐藏：代码保留，便于后续恢复 */}
-          <p style={{ display: 'none' }}><span>模型 key</span>{previewVersion.key}</p>
-          <p><span>流程名称</span>{previewVersion.name}</p>
-          <p><span>所属分类</span>{previewVersion.category}</p>
-          <p><span>版本</span>V{previewVersion.version}</p>
-          <p><span>操作</span>{previewVersion.action}</p>
-          <p><span>更新时间</span>{previewVersion.updatedAt}</p>
-          <p className="pm-hist-preview-desc"><span>描述</span>{previewVersion.description || '-'}</p>
-        </div>
-      </ModalShell>
+      <FlowPreviewModal version={previewVersion} onClose={() => setPreviewVersion(null)} />
     )}
 
     {toast && <div className="pm-toast" role="status">{toast}</div>}

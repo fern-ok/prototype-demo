@@ -380,6 +380,51 @@
     text-decoration: underline
 }
 
+/* 操作栏「更多」下拉：超出 4 个操作时，其余操作收进下拉菜单 */
+.actions-more-wrap {
+    position: relative;
+    display: inline-block
+}
+
+.actions-more-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px
+}
+
+.actions-more-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 60;
+    min-width: 96px;
+    padding: 4px 0;
+    background: #fff;
+    border: 1px solid #dfe5ef;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(15, 35, 80, 0.14)
+}
+
+/* 末两行向上展开，避免被表格容器裁剪 */
+.actions-more-menu.up {
+    top: auto;
+    bottom: calc(100% + 4px)
+}
+
+.actions-more-menu button {
+    display: block;
+    width: 100%;
+    margin-right: 0;
+    padding: 6px 14px;
+    text-align: left;
+    white-space: nowrap
+}
+
+.actions-more-menu button:hover {
+    background: #f5f8ff;
+    text-decoration: none
+}
+
 .pagination {
     height: 50px;
     display: flex;

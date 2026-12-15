@@ -90,6 +90,9 @@ const reviewStatuses = [
 
 type ReviewStatus = typeof reviewStatuses[number];
 
+/** 同步状态列是否隐藏：同步状态用于分领域数据是否同步至整体领域的标识，本期仅隐藏列表展示，字段与数据保留 */
+const HIDE_SYNC_STATUS_COLUMN = true;
+
 const industries = ['农、林、牧、渔业', '采矿业', '制造业', '电力、热力、燃气及水生产和供应业', '建筑业', '批发和零售业', '交通运输、仓储和邮政业', '住宿和餐饮业', '信息传输、软件和信息技术服务业', '金融业', '房地产业', '科学研究和技术服务业', '租赁和商务服务业', '水利、环境和公共设施管理业', '居民服务、修理和其他服务业', '教育', '卫生和社会工作', '文化、体育和娱乐业', '公共管理、社会保障和社会组织', '国际组织'];
 
 type GovCatalog = {
@@ -330,6 +333,10 @@ const seedResources: Resource[] = [
     { status: '变更不通过', time: '2026-08-06 11:20:33', field: '资源摘要', oldValue: '湖南省域内稻谷种植相关数据。', newValue: '全国稻谷种植相关数据，覆盖各省份。', operator: '湖南省农业农村厅', opinion: '请补充覆盖范围说明', snapshot: changeSnapshots[2] },
     { status: '变更中', time: '2026-08-06 11:18:06', field: '更新频率', oldValue: '每月', newValue: '每日', operator: '湖南省农业农村厅', opinion: '', snapshot: changeSnapshots[3] },
   ] },
+  { id: 11, name: '已通过-交通出行数据资源', industry: '公路旅客运输,城市轨道交通', reviewStatus: '已通过', mountStatus: '已挂载', syncStatus: '是', createdAt: '2026-07-20 10:12:33', updatedAt: '2026-07-20 10:15:08', provider: '湖南省交通运输厅', holder: '数源机构', govCatalog: seedGovCatalogs[0] },
+  { id: 12, name: '已通过-气象观测数据资源', industry: '气象服务', reviewStatus: '已通过', mountStatus: '已挂载', syncStatus: '是', createdAt: '2026-07-15 09:40:12', updatedAt: '2026-07-15 09:42:50', provider: '湖南省气象局', holder: '数源机构', govCatalog: seedGovCatalogs[1] },
+  { id: 13, name: '已通过-教育资源统计数据', industry: '教育', reviewStatus: '已通过', mountStatus: '已挂载', syncStatus: '是', createdAt: '2026-07-10 14:26:41', updatedAt: '2026-07-10 14:29:03', provider: '湖南省教育厅', holder: '数源机构', govCatalog: seedGovCatalogs[2] },
+  { id: 14, name: '已通过-企业信用数据资源', industry: '公共管理、社会保障和社会组织', reviewStatus: '已通过', mountStatus: '已挂载', syncStatus: '是', createdAt: '2026-07-02 16:05:19', updatedAt: '2026-07-02 16:08:44', provider: '湖南省市场监督管理局', holder: '数源机构', govCatalog: seedGovCatalogs[3] },
 ];
 
 const statusClass = (status: Resource['reviewStatus'] | Resource['mountStatus'] | Resource['syncStatus']) => {
@@ -357,6 +364,11 @@ const ALL_ACTIONS: ActionDef[] = [
   { key: 'proof', label: '查看存证', show: s => ['变更登记未通过', '撤销登记未通过', '已通过'].includes(s) },
 ];
 
+/** 本实施机构名称：资源持有方为该机构的数据由本机构登记，可按审核状态执行完整操作。 */
+const SELF_ORG = '大数据中心';
+/** 非本实施机构数据（资源持有方为其它机构，如「数源机构」）仅开放的只读操作。 */
+const READ_ONLY_ACTIONS: ActionType[] = ['view', 'proof'];
+
 const auditTrail = (item: Resource) => {
   const steps = [{ time: item.createdAt, node: '资源创建', operator: item.provider, result: '待登记' as ReviewStatus }];
   if (item.reviewStatus !== '待登记') {
@@ -376,10 +388,13 @@ const OriginalComponent = () => {
   const [createdEnd, setCreatedEnd] = useState('');
   const [expanded, setExpanded] = useState<string[]>([]);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [showAdd, setShowAdd] = useState(false);
   const [showView, setShowView] = useState<Resource | null>(null);
   const [showProof, setShowProof] = useState<Resource | null>(null);
   const [action, setAction] = useState<{ type: ActionType; item: Resource } | null>(null);
+  /** 「更多」操作下拉：记录当前展开的行 id */
+  const [moreFor, setMoreFor] = useState<number | null>(null);
 
   const filtered = useMemo(() => seedResources.filter(item =>
     (!keyword || item.name.includes(keyword) || item.industry.includes(keyword)) &&
@@ -390,6 +405,18 @@ const OriginalComponent = () => {
     (!createdStart || item.createdAt.slice(0, 10) >= createdStart) &&
     (!createdEnd || item.createdAt.slice(0, 10) <= createdEnd)
   ), [keyword, resourceName, reviewStatus, mountStatus, industry, createdStart, createdEnd]);
+
+  // 分页：总页数由筛选结果与每页条数计算；筛选后若当前页超出范围则收敛到最后一页
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+
+  // 点击页面其他位置时收起「更多」下拉
+  useEffect(() => {
+    if (moreFor === null) return;
+    const close = () => setMoreFor(null);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [moreFor]);
 
   const reset = () => {
     setKeyword(''); setResourceName(''); setReviewStatus(''); setMountStatus('');
@@ -437,16 +464,44 @@ const OriginalComponent = () => {
             <div className="table-heading" />
             <div className="table-wrap">
               <table className="catalog-table">
-                <thead><tr><th>序号</th><th>资源名称</th><th>行业分类</th><th>资源持有方</th><th>审核状态</th><th>数据源挂载状态</th><th>同步状态</th><th>创建时间</th><th>更新时间</th><th>操作</th></tr></thead>
-                <tbody>{filtered.slice((page - 1) * 10, page * 10).map((item, index) => <tr key={item.id}>
-                  <td>{(page - 1) * 10 + index + 1}</td><td className="ellipsis" title={item.name}>{item.name}</td><td className="ellipsis" title={item.industry}>{item.industry}</td><td className="ellipsis" title={item.holder}>{item.holder}</td>
-                  <td><span className={statusClass(item.reviewStatus)}>{item.reviewStatus}</span></td><td><span className={statusClass(item.mountStatus)}>{item.mountStatus}</span></td><td><span className={statusClass(item.syncStatus)}>{item.syncStatus}</span></td>
-                  <td>{item.createdAt}</td><td>{item.updatedAt}</td><td className="actions">{ALL_ACTIONS.filter(a => a.show(item.reviewStatus, item)).map(a => (
-                    <button key={a.key} className={a.danger ? 'action-danger' : ''} onClick={() => a.key === 'view' ? setShowView(item) : a.key === 'proof' ? setShowProof(item) : setAction({ type: a.key, item })}>{a.label}</button>
-                  ))}</td>
+                <thead><tr><th>序号</th><th>资源名称</th><th>行业分类</th><th>资源持有方</th><th>审核状态</th><th>数据源挂载状态</th>{!HIDE_SYNC_STATUS_COLUMN && <th>同步状态</th>}<th>创建时间</th><th>更新时间</th><th>操作</th></tr></thead>
+                <tbody>{filtered.slice((safePage - 1) * pageSize, safePage * pageSize).map((item, index, pageRows) => <tr key={item.id}>
+                  <td>{(safePage - 1) * pageSize + index + 1}</td><td className="ellipsis" title={item.name}>{item.name}</td><td className="ellipsis" title={item.industry}>{item.industry}</td><td className="ellipsis" title={item.holder}>{item.holder}</td>
+                  <td><span className={statusClass(item.reviewStatus)}>{item.reviewStatus}</span></td><td><span className={statusClass(item.mountStatus)}>{item.mountStatus}</span></td>{!HIDE_SYNC_STATUS_COLUMN && <td><span className={statusClass(item.syncStatus)}>{item.syncStatus}</span></td>}
+                  <td>{item.createdAt}</td><td>{item.updatedAt}</td><td className="actions">{(() => {
+                    // 非本实施机构的数据（资源持有方非本机构）仅可「查看」「查看存证」；本机构数据按原审核状态规则展示
+                    // 操作栏最多直接展示 4 个操作；超出时保留前 3 个，其余收进「更多」下拉
+                    const acts = (item.holder === SELF_ORG ? ALL_ACTIONS : ALL_ACTIONS.filter(a => READ_ONLY_ACTIONS.includes(a.key)))
+                      .filter(a => a.show(item.reviewStatus, item));
+                    const run = (a: ActionDef) => {
+                      setMoreFor(null);
+                      if (a.key === 'view') setShowView(item);
+                      else if (a.key === 'proof') setShowProof(item);
+                      else setAction({ type: a.key, item });
+                    };
+                    const visible = acts.length > 4 ? acts.slice(0, 3) : acts;
+                    const overflow = acts.length > 4 ? acts.slice(3) : [];
+                    return <>
+                      {visible.map(a => (
+                        <button key={a.key} className={a.danger ? 'action-danger' : ''} onClick={() => run(a)}>{a.label}</button>
+                      ))}
+                      {overflow.length > 0 && (
+                        <span className="actions-more-wrap">
+                          <button type="button" className="actions-more-btn" onClick={e => { e.stopPropagation(); setMoreFor(moreFor === item.id ? null : item.id); }}>更多<ChevronDown size={12} /></button>
+                          {moreFor === item.id && (
+                            <span className={'actions-more-menu' + (index >= pageRows.length - 2 ? ' up' : '')} onClick={e => e.stopPropagation()}>
+                              {overflow.map(a => (
+                                <button key={a.key} className={a.danger ? 'action-danger' : ''} onClick={() => run(a)}>{a.label}</button>
+                              ))}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </>;
+                  })()}</td>
                 </tr>)}</tbody>
               </table>
-               <div className="pagination"><span>共10条记录</span><div><button disabled={page === 1} onClick={() => setPage(Math.max(1, page - 1))}>‹</button><button className="active">1</button><button onClick={() => setPage(2)}>2</button><button onClick={() => setPage(3)}>3</button><button onClick={() => setPage(4)}>4</button><span>…</span><button onClick={() => setPage(13)}>13</button><button onClick={() => setPage(Math.min(13, page + 1))}>›</button><select><option>10条/页</option><option>20条/页</option></select><span>跳至</span><input value={page} onChange={e => setPage(Math.max(1, Math.min(13, Number(e.target.value) || 1)))} />页</div></div>
+               <div className="pagination"><span>共{filtered.length}条记录</span><div><button disabled={safePage === 1} onClick={() => setPage(Math.max(1, safePage - 1))}>‹</button>{Array.from({ length: totalPages }, (_, i) => i + 1).map(p => <button key={p} className={p === safePage ? 'active' : ''} onClick={() => setPage(p)}>{p}</button>)}<button disabled={safePage === totalPages} onClick={() => setPage(Math.min(totalPages, safePage + 1))}>›</button><select value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}><option value={10}>10条/页</option><option value={20}>20条/页</option></select><span>跳至</span><input value={page} onChange={e => setPage(Math.max(1, Math.min(totalPages, Number(e.target.value) || 1)))} />页</div></div>
             </div>
            
           </section>

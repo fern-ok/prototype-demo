@@ -603,7 +603,7 @@ const OriginalComponent = () => {
             {renderUploadCard('noticeFile', '征集公告', true, '请上传运营机构征集公告')}
             {renderUploadCard('reviewFile', '专家评审意见', true, '请上传专家评审组对申请机构出具的评审意见')}
             {renderUploadCard('attachment', '公示证明', true, '公示证明为实施机构根据公示情况提供的自证材料，需加盖实施机构单位公章')}
-            {renderUploadCard('qualFile', '机构资格证明', true, '企业：上传营业执照；事业单位：上传事业单位法人证书；党政机关：上传统一社会信用代码证书')}
+            {renderUploadCard('qualFile', '机构资格证明', true, '上传运营机构的资格证明。企业：上传营业执照；事业单位：上传事业单位法人证书；党政机关：上传统一社会信用代码证书')}
             {renderUploadCard('otherFile', '其他证明材料', false)}
           </div>
           <div className="form-group-title">情况说明</div>

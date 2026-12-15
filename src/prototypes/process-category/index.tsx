@@ -6,11 +6,12 @@
  * 使用角色：数据基础设施运营方；页面结构参考流程分类列表截图。
  * 上部为分类名称检索区（查询 / 重置 / 新增），下部为分类列表
  * （序号、分类名称、上级分类、排序、操作：编辑 / 删除）与分页组件。
- * 分类沿用「最多三级」规则：新增 / 编辑时可选上级分类，不填默认为第一级分类。
+ * 分类沿用「最多三级」规则：新增 / 编辑时通过树形选择器选择上级分类，不填默认为第一级分类。
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronDown, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import Layout from '../../common/Layout';
 import PasswordGuard from '../../common/PasswordGuard';
 import specContent from './spec.md?raw';
@@ -97,6 +98,43 @@ const getSubtreeHeight = (id: number, list: FlowCategory[], visited: Set<number>
   return 1 + Math.max(...children.map((child) => getSubtreeHeight(child.id, list, new Set(visited))));
 };
 
+/* ------------------------- 上级分类树形选择器 ------------------------- */
+
+type CategoryTreeNode = {
+  id: number;
+  name: string;
+  path: string;
+  depth: number;
+  /** 仅第一、二级可作为上级（最多三级） */
+  selectable: boolean;
+  children: CategoryTreeNode[];
+};
+
+/** 按 parentId 组装分类树，排除指定 id（编辑时排除自身及后代） */
+const buildCategoryTree = (list: FlowCategory[], excluded: Set<number>): CategoryTreeNode[] => {
+  const grouped = new Map<number | null, FlowCategory[]>();
+  list.filter((item) => !excluded.has(item.id)).forEach((item) => {
+    const siblings = grouped.get(item.parentId) ?? [];
+    siblings.push(item);
+    grouped.set(item.parentId, siblings);
+  });
+  grouped.forEach((siblings) => siblings.sort((a, b) => a.sort - b.sort || a.id - b.id));
+  const walk = (parentId: number | null, parentNames: string[]): CategoryTreeNode[] =>
+    (grouped.get(parentId) ?? []).map((item) => {
+      const depth = parentNames.length + 1;
+      const names = [...parentNames, item.name];
+      return {
+        id: item.id,
+        name: item.name,
+        path: names.join(' / '),
+        depth,
+        selectable: depth < MAX_CATEGORY_DEPTH,
+        children: walk(item.id, names)
+      };
+    });
+  return walk(null, []);
+};
+
 // 与「流程设计」「流程表单」一致的分类体系，含两条三级链路
 const initialCategories: FlowCategory[] = [
   { id: 1, name: '请假流程', parentId: null, sort: 1, status: '可用' },
@@ -138,6 +176,117 @@ const ModalShell = ({ title, onClose, children, footer }: ModalShellProps) => (
   </div>
 );
 
+type CategoryTreeSelectProps = {
+  nodes: CategoryTreeNode[];
+  /** '' 表示无上级分类（第一级） */
+  value: string;
+  displayText: string;
+  /** 未选择上级分类时，框内显示的灰色提示 */
+  placeholder: string;
+  onChange: (value: string) => void;
+};
+
+/** 上级分类树形下拉：浮层挂在 body 上，避免被弹窗内容区的滚动容器裁剪 */
+const CategoryTreeSelect = ({ nodes, value, displayText, placeholder, onChange }: CategoryTreeSelectProps) => {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
+  const [pos, setPos] = useState({ left: 0, top: 0, width: 0 });
+
+  useEffect(() => {
+    if (!open) return;
+    const onMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (triggerRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onScrollOrResize = (event: Event) => {
+      if (event.target instanceof Node && panelRef.current?.contains(event.target)) return;
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', onMouseDown, true);
+    window.addEventListener('resize', onScrollOrResize);
+    window.addEventListener('scroll', onScrollOrResize, true);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown, true);
+      window.removeEventListener('resize', onScrollOrResize);
+      window.removeEventListener('scroll', onScrollOrResize, true);
+    };
+  }, [open]);
+
+  const toggleOpen = () => {
+    if (open) { setOpen(false); return; }
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setPos({ left: rect.left, top: rect.bottom + 4, width: rect.width });
+    setOpen(true);
+  };
+
+  const select = (next: string) => { onChange(next); setOpen(false); };
+
+  const toggleCollapse = (id: number) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const renderNodes = (list: CategoryTreeNode[]): ReactNode => list.map((node) => {
+    const hasChildren = node.children.length > 0;
+    const isCollapsed = collapsed.has(node.id);
+    const selected = value === String(node.id);
+    return (
+      <div key={node.id}>
+        <div
+          className={['pc-tree-option', selected ? 'selected' : '', node.selectable ? '' : 'disabled'].filter(Boolean).join(' ')}
+          style={{ paddingLeft: 8 + (node.depth - 1) * 18 }}
+          title={node.selectable ? node.path : '该分类已是第三级，不能作为上级分类'}
+          onClick={() => { if (node.selectable) select(String(node.id)); }}
+        >
+          <span
+            className="pc-tree-caret"
+            onClick={(event) => { event.stopPropagation(); if (hasChildren) toggleCollapse(node.id); }}
+          >
+            {hasChildren && (isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />)}
+          </span>
+          <span className="pc-tree-label">{node.name}</span>
+        </div>
+        {hasChildren && !isCollapsed && renderNodes(node.children)}
+      </div>
+    );
+  });
+
+  return <>
+    <button
+      ref={triggerRef}
+      type="button"
+      className={'pc-tree-trigger' + (open ? ' open' : '')}
+      onClick={toggleOpen}
+    >
+      <span className={value ? 'pc-tree-value' : 'pc-tree-placeholder'}>{value ? displayText : placeholder}</span>
+      <ChevronDown size={14} className="pc-tree-arrow" />
+    </button>
+    {open && createPortal(
+      <div ref={panelRef} className="pc-tree-panel" style={{ left: pos.left, top: pos.top, width: pos.width }}>
+        <div
+          className={'pc-tree-option' + (value === '' ? ' selected' : '')}
+          style={{ paddingLeft: 8 }}
+          onClick={() => select('')}
+        >
+          <span className="pc-tree-caret" />
+          <span className="pc-tree-label">无（第一级分类）</span>
+        </div>
+        {nodes.length
+          ? renderNodes(nodes)
+          : <div className="pc-tree-empty">暂无可选的上级分类</div>}
+      </div>,
+      document.body
+    )}
+  </>;
+};
+
 const OriginalComponent = () => {
   const [role, setRole] = useState('数据基础设施运营方');
   const [categories, setCategories] = useState<FlowCategory[]>(initialCategories);
@@ -168,18 +317,19 @@ const OriginalComponent = () => {
     return categories.find((item) => item.id === parentId)?.name ?? '';
   };
 
-  // 上级分类候选：排除自身及后代，且只列出第一、二级分类
+  // 上级分类树：排除自身及后代；第三级节点展示但不可选
   const categoryEditId = modal?.kind === 'category' ? modal.id : undefined;
-  const candidateParents = useMemo(() => {
+  const categoryTree = useMemo(() => {
     const excluded = new Set<number>();
     if (categoryEditId !== undefined) {
       excluded.add(categoryEditId);
       getDescendantIds(categoryEditId, categories).forEach((id) => excluded.add(id));
     }
-    return categories
-      .filter((item) => !excluded.has(item.id) && getCategoryDepth(item.id, categories) < MAX_CATEGORY_DEPTH)
-      .map((item) => ({ id: item.id, label: getCategoryPath(item.id, categories) }));
+    return buildCategoryTree(categories, excluded);
   }, [categories, categoryEditId]);
+  const selectedParentLabel = form.parentId === ''
+    ? ''
+    : getCategoryPath(Number(form.parentId), categories);
 
   const filteredCategories = useMemo(() => {
     const name = query.name.trim().toLowerCase();
@@ -241,12 +391,14 @@ const OriginalComponent = () => {
     const editId = modal.id;
     const name = form.name.trim();
     const parentId = form.parentId === '' ? null : Number(form.parentId);
-    const sortValue = Number(form.sort);
+    const sortRaw = form.sort.trim();
     if (!name) { setFormError('请输入分类名称'); return; }
     if (categories.some((item) => item.name === name && item.id !== editId)) {
       setFormError('分类名称已存在');
       return;
     }
+    if (!sortRaw) { setFormError('请输入排序值'); return; }
+    const sortValue = Number(sortRaw);
     if (!Number.isInteger(sortValue) || sortValue < 1 || sortValue > 999) {
       setFormError('排序请输入 1 ~ 999 之间的整数');
       return;
@@ -415,7 +567,7 @@ const OriginalComponent = () => {
         onClose={closeModal}
         footer={<>
           <button className="btn btn-default" type="button" onClick={closeModal}>取消</button>
-          <button className="btn btn-primary" type="button" onClick={saveCategory}>保存</button>
+          <button className="btn btn-primary" type="button" onClick={saveCategory}>确定</button>
         </>}
       >
         <div className="pc-form">
@@ -431,19 +583,18 @@ const OriginalComponent = () => {
               onKeyDown={(event) => { if (event.key === 'Enter') saveCategory(); }}
             />
           </label>
-          <label className="pc-form-row">
+          <div className="pc-form-row">
             <span className="pc-form-label">上级分类</span>
-            <select
+            <CategoryTreeSelect
+              nodes={categoryTree}
               value={form.parentId}
-              onChange={(event) => { setForm({ ...form, parentId: event.target.value }); setFormError(''); }}
-            >
-              <option value="">无（第一级分类）</option>
-              {candidateParents.map((parent) => <option key={parent.id} value={parent.id}>{parent.label}</option>)}
-            </select>
-          </label>
-          <p className="pc-form-hint">不选择上级分类时，默认作为第一级分类；分类最多支持三级。</p>
+              displayText={selectedParentLabel}
+              placeholder="为空表示一级分类，分类最多支持三级"
+              onChange={(next) => { setForm({ ...form, parentId: next }); setFormError(''); }}
+            />
+          </div>
           <label className="pc-form-row">
-            <span className="pc-form-label">排序</span>
+            <span className="pc-form-label"><em>*</em>排序</span>
             <input
               type="number"
               min={1}

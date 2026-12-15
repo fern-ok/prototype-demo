@@ -13,6 +13,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Layout from '../../common/Layout';
 import PasswordGuard from '../../common/PasswordGuard';
+import specContent from './spec.md?raw';
+import changeLogContent from './change.md?raw';
 import {
   LifecycleRecord,
   LineageNode,
@@ -944,6 +946,8 @@ const OriginalComponent = () => {
       role="运营机构"
       onRoleChange={() => {}}
       roleOptions={['运营机构']}
+      specContent={specContent}
+      changeLogContent={changeLogContent}
     >
       <div className="lineage-page">
         {record ? renderContent() : renderNotFound()}

@@ -14,6 +14,7 @@ import specContent from './spec.md?raw';
 import changeLogContent from './change.md?raw';
 import PasswordGuard from '../../common/PasswordGuard';
 import AuthRecordViewModal from '../../common/AuthRecordViewModal';
+import AuthPeriodSwitch, { PeriodToast, AUTH_PERIOD_VALID, expiredCreateTip, expiredEditTip } from '../../common/AuthPeriodSwitch';
 import './style.css';
 import '../../common/backend-list.css';
 
@@ -176,6 +177,16 @@ const OriginalComponent = () => {
   const [activeTab] = useState<'list'>('list');
   const [role, setRole] = useState('实施机构');
   const [activeMenu] = useState<'data-resource-auth'>('data-resource-auth');
+
+  // 演示条件：运营协议授权期限是否已过期（过期时新增/编辑受限）
+  const [periodExpired, setPeriodExpired] = useState(false);
+  const [periodToast, setPeriodToast] = useState('');
+
+  useEffect(() => {
+    if (!periodToast) return;
+    const timer = setTimeout(() => setPeriodToast(''), 3000);
+    return () => clearTimeout(timer);
+  }, [periodToast]);
 
   const [records, setRecords] = useState<AuthRecord[]>(seedData);
 
@@ -359,6 +370,11 @@ const OriginalComponent = () => {
     const errors: Record<string, string> = {};
     if (!authForm.agentName.trim()) errors.agentName = '请输入法人经办人姓名';
     if (!authForm.authStart || !authForm.authEnd) errors.authPeriod = '请选择授权期限';
+    // 授权起止必须落在运营协议期限以内
+    const [opStart, opEnd] = AUTH_PERIOD_VALID.split('~');
+    if (!errors.authPeriod && (authForm.authStart < opStart || authForm.authEnd > opEnd)) {
+      errors.authPeriod = `授权期限需在运营协议期限内（${AUTH_PERIOD_VALID}）`;
+    }
     if (Object.keys(errors).length > 0) {
       setAuthErrors(errors);
       return;
@@ -527,9 +543,25 @@ const OriginalComponent = () => {
         <div style={{ display: 'flex', gap: '10px' }}>
           <button className="btn btn-default btn-sm" onClick={() => setShowRecordModal(true)}>授权记录</button>
           {role === '运营机构' ? (
-            <button className="btn btn-primary btn-sm" style={{ background: '#0f63f4', borderColor: '#0f63f4' }} onClick={handleOpenApply}>+ 数据资源申请</button>
+            <button
+              className="btn btn-primary btn-sm"
+              style={periodExpired
+                ? { background: '#c8cdd6', borderColor: '#c8cdd6', color: '#fff', cursor: 'not-allowed' }
+                : { background: '#0f63f4', borderColor: '#0f63f4' }}
+              aria-disabled={periodExpired}
+              title={periodExpired ? expiredCreateTip() : undefined}
+              onClick={() => { if (periodExpired) { setPeriodToast(expiredCreateTip()); return; } handleOpenApply(); }}
+            >+ 数据资源申请</button>
           ) : (
-            <button className="btn btn-primary btn-sm" style={{ background: '#0f63f4', borderColor: '#0f63f4' }} onClick={handleOpenAuth}>+ 数据资源授权</button>
+            <button
+              className="btn btn-primary btn-sm"
+              style={periodExpired
+                ? { background: '#c8cdd6', borderColor: '#c8cdd6', color: '#fff', cursor: 'not-allowed' }
+                : { background: '#0f63f4', borderColor: '#0f63f4' }}
+              aria-disabled={periodExpired}
+              title={periodExpired ? expiredCreateTip() : undefined}
+              onClick={() => { if (periodExpired) { setPeriodToast(expiredCreateTip()); return; } handleOpenAuth(); }}
+            >+ 数据资源授权</button>
           )}
           {/* 旧版新增入口（保留不删，已停用）：onClick={handleCreate} */}
         </div>
@@ -579,9 +611,14 @@ const OriginalComponent = () => {
                           <button
                             key={action}
                             className="action-btn"
+                            title={action === '编辑' && periodExpired ? expiredEditTip() : undefined}
                             onClick={() => {
                               if (action === '查看') handleView(record);
-                              else if (action === '编辑') handleEdit(record);
+                              else if (action === '编辑') {
+                                // 授权期限已过期：不允许修改，统一提示
+                                if (periodExpired) { setPeriodToast(expiredEditTip()); return; }
+                                handleEdit(record);
+                              }
                               else if (action === '查看存证') handleEvidence(record);
                             }}
                           >
@@ -1190,6 +1227,8 @@ const OriginalComponent = () => {
       specContent={specContent}
       changeLogContent={changeLogContent}
     >
+      <AuthPeriodSwitch expired={periodExpired} onChange={(v) => { setPeriodExpired(v); setPeriodToast(''); }} />
+      <PeriodToast text={periodToast} />
       {renderFilter()}
       {renderTable()}
 

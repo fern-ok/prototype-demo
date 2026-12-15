@@ -4,7 +4,7 @@
  *
  * 公共数据资源授权运营管理平台 - 原型预览首页
  * 展示原型版本列表，支持展开/收起各版本的变更记录
- * 顶部提供"版本变更记录"与"业务流程图"两个 TAB 切换
+ * 顶部提供"版本变更记录""业务流程图""业务元数据表"三个 TAB 切换
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -13,10 +13,13 @@ import { ChevronDown, ChevronUp, Crosshair, ExternalLink, Image as ImageIcon, La
 import v20260824 from './versions/20260824.md?raw';
 import v20260904 from './versions/20260904.md?raw';
 import v20260924 from './versions/20260924.md?raw';
-import v20261120 from './versions/20261120.md?raw';
+import v20261212 from './versions/20261212.md?raw';
 import v20261019 from './versions/20261019.md?raw';
-import v20261107 from './versions/20261107.md?raw';
+import unknownVersion from './versions/未确定版本.md?raw';
+import v20261230 from './versions/20261230.md?raw';
 import changeFlowImg from './images/变更撤销.svg';
+import productChangeFlowImg from './images/数据产品变更流程.png';
+import userPushFlowImg from './images/2180-用户信息推送流程.png';
 import shengImg from './images/省本级备案.png';
 import dishiImg from './images/地市区县备案.png';
 import PasswordGuard from '../../common/PasswordGuard';
@@ -24,35 +27,40 @@ import './style.css';
 
 const versions = [
   {
-    version: '20261120',
-    title: '20261120版本',
-    content: v20261120,
+    version: '20261230',
+    title: '',
+    content: v20261230,
+  },
+  {
+    version: '20261212',
+    title: '',
+    content: v20261212,
   },
   {
     version: '20261019',
-    title: '20261019版本',
+    title: '',
     content: v20261019,
   },
 
   {
     version: '20260924',
-    title: '20260924版本',
+    title: '',
     content: v20260924,
   },
   {
     version: '20260824',
-    title: '20260824版本',
+    title: '',
     content: v20260824,
   },
   {
     version: '20260904',
-    title: '20260904版本',
+    title: '',
     content: v20260904,
   },
   {
-    version: '20261107',
-    title: '20261107版本',
-    content: v20261107,
+    version: '未确定版本',
+    title: '',
+    content: unknownVersion,
   },
 
 ];
@@ -93,6 +101,19 @@ const flowCategories: FlowCategory[] = [
     ],
   },
   {
+    key: 'data-product-change',
+    title: '数据产品变更流程',
+    description: '数据产品编目变更后，按是否上架（含上架待审核）决定可变更的信息范围，并同步变更后的产品信息。',
+    flows: [
+      {
+        key: 'dp-change-overview',
+        name: '数据产品变更流程',
+        summary: '产品编目变更 → 判断上架状态 → 允许变更基本信息 → 同步变更后的产品信息。',
+        src: productChangeFlowImg,
+      },
+    ],
+  },
+  {
     key: 'revoke',
     title: '备案流程',
     description: '',
@@ -111,6 +132,97 @@ const flowCategories: FlowCategory[] = [
         placeholder: false,
       },
     ],
+  },
+];
+
+/* ============================================================
+ * 业务元数据表配置
+ * 列定义与演示数据分离，后续新增字段只需在 metadataRows 中追加一条，
+ * 搜索、计数、表格渲染均从该数据自动派生。
+ * ========================================================== */
+type MetadataRow = {
+  module: string;       // 业务模块
+  field: string;        // 字段名称
+  dataType: string;     // 数据类型
+  length: string;       // 字符长度
+  decimal: string;      // 精确小数位
+  timeFormat: string;   // 时间格式
+  required: string;     // 是否必填
+  component: string;    // 使用组件
+  dict: string;         // 字典描述
+  rule: string;         // 输入规则描述
+  updatedAt: string;    // 更新日期
+};
+
+const metadataColumns: { key: keyof MetadataRow; label: string }[] = [
+  { key: 'module', label: '业务模块' },
+  { key: 'field', label: '字段名称' },
+  { key: 'dataType', label: '数据类型' },
+  { key: 'length', label: '字符长度' },
+  { key: 'decimal', label: '精确小数位' },
+  { key: 'timeFormat', label: '时间格式' },
+  { key: 'required', label: '是否必填' },
+  { key: 'component', label: '使用组件' },
+  { key: 'dict', label: '字典描述' },
+  { key: 'rule', label: '输入规则描述' },
+  { key: 'updatedAt', label: '更新日期' },
+];
+
+/* 表体列：第一列「业务模块」由合并单元格单独渲染 */
+const metadataBodyColumns = metadataColumns.filter(col => col.key !== 'module');
+
+const metadataRows: MetadataRow[] = [
+  {
+    module: '流程分类',
+    field: '分类名称',
+    dataType: '字符串',
+    length: '20',
+    decimal: '—',
+    timeFormat: '—',
+    required: '是',
+    component: '文本框',
+    dict: '—',
+    rule: '—',
+    updatedAt: '2026-11-24',
+  },
+  {
+    module: '流程分类',
+    field: '上级分类',
+    dataType: '字符串',
+    length: '—',
+    decimal: '—',
+    timeFormat: '—',
+    required: '否',
+    component: '树形选择器',
+    dict: '流程分类树（最多三级）',
+    rule: '为空表示一级分类；最多三级',
+    updatedAt: '2026-11-24',
+  },
+  {
+    module: '流程分类',
+    field: '排序',
+    dataType: '整数',
+    length: '—',
+    decimal: '—',
+    timeFormat: '—',
+    required: '是',
+    component: '数字输入框',
+    dict: '—',
+    rule: '1 ~ 999 的整数',
+    updatedAt: '2026-11-24',
+  },
+  {
+    module: '产品登记',
+    field: '撤销说明',
+    dataType: '字符串',
+    length: '100',
+    decimal: '—',
+    timeFormat: '—',
+    required: '是',
+    component: '输入框',
+    dict: '—',
+    rule: '区域节点的接口限制100',
+    updatedAt: '2026-12-01',
   },
 ];
 
@@ -420,6 +532,104 @@ const FlowTab = ({ onPreview }: FlowTabProps) => {
           ))}
         </div>
       )}
+    </div>
+  );
+};
+
+/* ============================================================
+ * 业务元数据表 TAB
+ * - 列头与 Excel 业务元数据表保持一致（11 列）
+ * - 支持按业务模块 / 字段名称检索，计数随筛选实时变化
+ * - 业务模块相同的行合并第一列（rowSpan）；合并基于筛选后的可见行重算
+ * - 表格在窄视口下横向滚动，不压缩列宽
+ * ========================================================== */
+const MetadataTab = () => {
+  const [keyword, setKeyword] = useState('');
+
+  const rows = useMemo(() => {
+    const kw = keyword.trim().toLowerCase();
+    if (!kw) return metadataRows;
+    return metadataRows.filter(
+      row =>
+        row.module.toLowerCase().includes(kw) ||
+        row.field.toLowerCase().includes(kw),
+    );
+  }, [keyword]);
+
+  /* 按业务模块聚合：相同模块的行归为一组并连续排列，第一列用 rowSpan 合并。
+     以首次出现的顺序保留分组，后续新增字段即使交错录入也能正确合并。 */
+  const moduleGroups = useMemo(() => {
+    const groups: { module: string; rows: MetadataRow[] }[] = [];
+    const indexByModule = new Map<string, number>();
+    rows.forEach(row => {
+      const groupIndex = indexByModule.get(row.module);
+      if (groupIndex === undefined) {
+        indexByModule.set(row.module, groups.length);
+        groups.push({ module: row.module, rows: [row] });
+      } else {
+        groups[groupIndex].rows.push(row);
+      }
+    });
+    return groups;
+  }, [rows]);
+
+  return (
+    <div className="md-tab">
+      <div className="md-toolbar">
+        <div className="flow-search">
+          <Search size={16} />
+          <input
+            type="text"
+            value={keyword}
+            onChange={e => setKeyword(e.target.value)}
+            placeholder="搜索业务模块 / 字段名称"
+            aria-label="搜索业务元数据"
+          />
+          {keyword && (
+            <button type="button" className="flow-search-clear" onClick={() => setKeyword('')} aria-label="清空搜索">
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        <span className="md-result-count">
+          共 <strong>{rows.length}</strong> / {metadataRows.length} 条字段
+        </span>
+      </div>
+
+      <div className="md-table-scroll">
+        <table className="md-table">
+          <thead>
+            <tr>
+              {metadataColumns.map(col => (
+                <th key={col.key}>{col.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {moduleGroups.map(group =>
+              group.rows.map((row, rowIndex) => (
+                <tr key={`${group.module}-${row.field}-${rowIndex}`}>
+                  {rowIndex === 0 && (
+                    <td className="md-cell-module" rowSpan={group.rows.length}>
+                      {group.module}
+                    </td>
+                  )}
+                  {metadataBodyColumns.map(col => (
+                    <td key={col.key} className={row[col.key] === '—' ? 'md-cell-dash' : ''}>
+                      {row[col.key]}
+                    </td>
+                  ))}
+                </tr>
+              )),
+            )}
+            {rows.length === 0 && (
+              <tr>
+                <td className="md-empty" colSpan={metadataColumns.length}>未找到匹配的字段</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 };
@@ -814,7 +1024,7 @@ const FlowPreview = ({ item, onClose }: FlowPreviewProps) => {
 
 const OriginalComponent = () => {
   const [expandedVersions, setExpandedVersions] = useState<Set<string>>(new Set([versions[0].version]));
-  const [activeTab, setActiveTab] = useState<'versions' | 'flows'>('versions');
+  const [activeTab, setActiveTab] = useState<'versions' | 'flows' | 'metadata'>('versions');
   const [previewItem, setPreviewItem] = useState<FlowItem | null>(null);
 
   const toggleVersion = (version: string) => {
@@ -904,6 +1114,15 @@ const OriginalComponent = () => {
               >
                 业务流程图
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'metadata'}
+                className={'version-tab' + (activeTab === 'metadata' ? ' active' : '')}
+                onClick={() => setActiveTab('metadata')}
+              >
+                业务元数据表
+              </button>
             </div>
             {activeTab === 'versions' && (
               <span className="version-count">共 {versions.length} 个版本</span>
@@ -927,16 +1146,20 @@ const OriginalComponent = () => {
                     </div>
                     {isExpanded && (
                       <div className="version-card-body">
-                        <div className="version-content" dangerouslySetInnerHTML={{ __html: item.content.replace(/\n/g, '<br/>').replace('../images/变更撤销.svg', changeFlowImg) }}></div>
+                        <div className="version-content" dangerouslySetInnerHTML={{ __html: item.content.replace(/\n/g, '<br/>').replace('../images/变更撤销.svg', changeFlowImg).replace('../images/2180-用户信息推送流程.png', userPushFlowImg) }}></div>
                       </div>
                     )}
                   </div>
                 );
               })}
             </div>
-          ) : (
+          ) : activeTab === 'flows' ? (
             <div className="version-list-body">
               <FlowTab onPreview={setPreviewItem} />
+            </div>
+          ) : (
+            <div className="version-list-body">
+              <MetadataTab />
             </div>
           )}
         </section>

@@ -794,3 +794,11 @@
     min-width: 900px;
   }
 }
+
+/* 授权期限过期时审核结果锁定为「不通过」：灰底 + 灰字，表示不可修改 */
+.form-item select.is-locked {
+  background: #f2f4f7;
+  border-color: #dcdfe6;
+  color: #8a94a6;
+  cursor: not-allowed;
+}

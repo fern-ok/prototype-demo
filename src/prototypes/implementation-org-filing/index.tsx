@@ -621,7 +621,7 @@ const OriginalComponent = () => {
           </div>
           <div className="upload-cards">
             {renderUploadCard('minutesFile', '会议纪要', true, '请上传 “三重一大” 会议纪要。若会议纪要涉密，请提供其他证明材料并说明情况')}
-            {renderUploadCard('qualFile', '机构资格证明', true, '企业：上传营业执照；事业单位：上传事业单位法人证书；党政机关：上传统一社会信用代码证书')}
+            {renderUploadCard('qualFile', '机构资格证明', true, '上传实施机构的资格证明。企业：上传营业执照；事业单位：上传事业单位法人证书；党政机关：上传统一社会信用代码证书')}
             {renderUploadCard('attachment', '其他证明材料', false)}
           </div>
           <div className="form-group-title">

@@ -72,7 +72,7 @@
   background: rgba(0, 0, 0, .42);
 }
 .pc-modal {
-  width: 480px;
+  width: 520px;
   max-width: calc(100vw - 48px);
   max-height: 82vh;
   display: flex;
@@ -148,7 +148,72 @@
 .pc-form-row select:focus { border-color: #3d8bff; box-shadow: 0 0 0 2px rgba(22, 119, 255, .08); }
 .pc-form-row input::placeholder { color: #a8b1c1; }
 .pc-form-error { margin: 0 0 2px 106px; color: var(--layout-danger); font-size: 12px; }
-.pc-form-hint { margin: -2px 0 12px 106px; color: #8a95a6; font-size: 12px; line-height: 1.6; }
+
+/* ---------------- 上级分类：树形下拉 ---------------- */
+.pc-tree-trigger {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid #d8dfe9;
+  border-radius: 2px;
+  background: #fff;
+  color: #1f2329;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.pc-tree-trigger:hover { border-color: #3d8bff; }
+.pc-tree-trigger.open { border-color: #3d8bff; box-shadow: 0 0 0 2px rgba(22, 119, 255, .08); }
+.pc-tree-value,
+.pc-tree-placeholder { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-tree-placeholder { color: #a8b1c1; }
+.pc-tree-arrow { flex: 0 0 auto; color: #8a95a6; transition: transform .15s ease; }
+.pc-tree-trigger.open .pc-tree-arrow { transform: rotate(180deg); }
+
+.pc-tree-panel {
+  position: fixed;
+  z-index: 1400;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px 0;
+  border: 1px solid #d8dfe9;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .12);
+  box-sizing: border-box;
+  font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+  font-size: 13px;
+}
+.pc-tree-option {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding-right: 10px;
+  color: #1f2329;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pc-tree-option:hover { background: #f3f6fb; }
+.pc-tree-option.selected { background: #e8f1ff; color: #1677ff; }
+.pc-tree-option.disabled { color: #b7beca; cursor: not-allowed; background: transparent; }
+.pc-tree-option.disabled:hover { background: transparent; }
+.pc-tree-caret {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #8a95a6;
+}
+.pc-tree-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pc-tree-empty { padding: 12px 10px; color: #8a95a6; font-size: 12px; text-align: center; }
 
 .pc-btn-danger { color: #fff; background: #f56c6c; border-color: #f56c6c; }
 .pc-btn-danger:hover { color: #fff; background: #e5484d; border-color: #e5484d; }

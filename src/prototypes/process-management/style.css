@@ -150,31 +150,42 @@
 
 /* ---------------- 历史版本视图（替换主列表区域） ---------------- */
 /* 与右侧主列表筛选项等宽，保证「更新时间」日期区间控件不被裁切 */
-.pm-hist-filter.filter-section { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.pm-hist-toolbar { display: flex; align-items: center; gap: 12px; padding: 0 2px 10px; }
+.pm-hist-filter.filter-section {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 12px;
+}
+/* 标题左侧返回按钮：与流程设计画布页 .pd-header-back 同款（浅灰、无边框、←） */
+.pm-header-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #8a95a6;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+.pm-header-back:hover { color: #0f63f4; background: #eef4ff; }
+.pm-hist-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 10px; }
 .pm-hist-back {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 8px;
+  padding: 4px 6px;
   border: 0;
   border-radius: 3px;
   background: transparent;
-  color: #0f63f4;
-  font-size: 13px;
+  color: #1f2329;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
 }
-.pm-hist-back:hover { background: #f0f6ff; }
-.pm-hist-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #4b5563;
-  font-size: 13px;
-}
-.pm-hist-title b { color: #1f2329; font-weight: 600; }
+.pm-hist-back:hover { background: #f0f6ff; color: #0f63f4; }
+.pm-hist-title-text { color: inherit; }
 .pm-hist-delete-btn {
   flex: 0 0 auto;
   display: inline-flex;
@@ -193,13 +204,33 @@
 .pm-hist-delete-btn:disabled { color: #b7beca; cursor: not-allowed; }
 .pm-hist-table.data-table th,
 .pm-hist-table.data-table td { padding: 0 10px; }
-.pm-hist-table.data-table th { text-align: center; font-weight: 600; }
+.pm-hist-table.data-table th { font-weight: 600; text-align: left; }
+.pm-hist-table.data-table th.pm-index,
+.pm-hist-table td.pm-index { text-align: center; }
 .pm-hist-table .pm-hist-check { text-align: center; }
 .pm-hist-table .pm-hist-check input { width: 14px; height: 14px; accent-color: #0f63f4; cursor: pointer; }
 .pm-hist-table .pm-hist-check input:disabled { cursor: not-allowed; accent-color: #b7beca; }
-.pm-hist-table .pm-index { text-align: center; }
 .pm-hist-table .pm-hist-key { color: #4b5563; font-size: 12px; }
 .pm-hist-table .pm-hist-time { color: #4b5563; font-size: 12px; white-space: nowrap; }
+/* 历史列表空数据：打开的浅灰空纸箱缺省图 + 暂无数据 */
+.pm-hist-table.data-table td.pm-hist-empty {
+  height: 300px;
+  padding: 34px 16px 42px;
+  text-align: center;
+  vertical-align: middle;
+  background: #fff;
+}
+.pm-hist-empty .pm-empty-illustration {
+  display: block;
+  width: 132px;
+  height: 109px;
+  margin: 0 auto 20px;
+}
+.pm-hist-empty-text {
+  color: #8a95a6;
+  font-size: 14px;
+  line-height: 20px;
+}
 .pm-hist-main-tag {
   display: inline-flex;
   align-items: center;
@@ -284,7 +315,6 @@
   box-shadow: 0 8px 28px rgba(0, 0, 0, .18);
   overflow: hidden;
 }
-.pm-modal-wide { width: 640px; }
 .pm-modal header {
   height: 54px;
   flex: 0 0 54px;
@@ -362,11 +392,6 @@
 .pm-btn-danger:hover { color: #fff; background: #e5484d; border-color: #e5484d; }
 .pm-delete-text { padding: 12px 4px 18px; text-align: center; color: #1f2329; font-size: 14px; line-height: 1.9; }
 .pm-delete-text small { display: block; color: #8a95a6; font-size: 12px; }
-.pm-history-head { margin-bottom: 12px; color: #4b5563; font-size: 13px; }
-.pm-history-table.data-table { min-width: 0; }
-.pm-history-table.data-table th,
-.pm-history-table.data-table td { padding: 0 12px; }
-
 .pm-toast {
   position: fixed;
   top: 76px;
@@ -381,6 +406,48 @@
   color: #1f2329;
   font-size: 13px;
 }
+
+/* ---------------- 历史版本：流程结构图预览弹窗 ---------------- */
+.pm-modal-flow-preview {
+  width: 920px;
+  max-height: 86vh;
+}
+.pm-modal-flow-preview header {
+  height: 44px;
+  flex: 0 0 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid #e9edf4;
+}
+.pm-modal-flow-preview h2 { font-size: 14px; font-weight: 600; }
+/* 预览弹窗内容区无内边距，画布铺满 */
+.pm-modal-body.pm-preview-body { padding: 0; overflow: hidden; }
+/* 画布整体可拖动：抓手光标 + 阻止触摸滚动；世界层负责位移，结构图按固定尺寸渲染 */
+.pm-flow-preview-canvas {
+  position: relative;
+  height: 340px;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background-color: #fff;
+  background-image:
+    linear-gradient(to right, #e9eff8 1px, transparent 1px),
+    linear-gradient(to bottom, #e9eff8 1px, transparent 1px);
+  background-size: 15px 15px;
+  background-position: -1px -1px;
+}
+.pm-flow-preview-canvas.pm-flow-panning { cursor: grabbing; }
+.pm-flow-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pm-flow-world .pm-flow-diagram { width: 860px; height: 269px; max-width: none; user-select: none; -webkit-user-select: none; }
+.pm-flow-diagram { display: block; width: 100%; max-width: 860px; height: auto; }
 
 @media (max-width: 1100px) {
   .pm-page { flex-direction: column; }

@@ -11,7 +11,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical,
-  AlignLeft, AlignStartHorizontal, AlignStartVertical,
+  AlignLeft, AlignStartHorizontal, AlignStartVertical, ArrowLeft,
   Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Cloud, Crosshair, Dices, FolderOpen, Gauge, Hand, Info,
   Lasso, Maximize, MinusCircle,
   MoveUpRight, Pause, Pin, Play, Plus, Redo2, RotateCcw, Save, ScrollText, SkipForward, SquareStop, Trash2, Undo2, User, X,
@@ -224,7 +224,7 @@ const OriginalComponent = () => {
 
   const [nodes, setNodes] = useState<NodeItem[]>([
     { id: 'n1', type: 'start', name: '发起备案', x: 40, y: 180, desc: '实施机构发起备案流程起点' },
-    { id: 'n2', type: 'task', name: '实施机构提交备案', x: 130, y: 170, desc: '实施机构填写并提交备案材料', priority: '高', timeout: '24小时', warn: true },
+    { id: 'n2', type: 'task', name: '实施机构提交备案', x: 130, y: 170, desc: '实施机构填写并提交备案材料', priority: '高', timeout: '24小时' },
     { id: 'n3', type: 'task', name: '数据管理部门审核', x: 320, y: 170, desc: '数据管理部门对备案材料进行审核', priority: '高', timeout: '48小时' },
     { id: 'n4', type: 'gateway', name: '审核结论', x: 520, y: 178 },
     { id: 'n5', type: 'end', name: '备案通过', x: 600, y: 180, desc: '备案审核通过，流程结束' },
@@ -244,7 +244,7 @@ const OriginalComponent = () => {
     );
     return (
       <span className="pd-task" style={{ width: 140 }}>
-        <span className="pd-task-ico" />
+        <User size={14} className="pd-task-ico" aria-hidden="true" />
         {n.name}
       </span>
     );
@@ -744,8 +744,8 @@ const OriginalComponent = () => {
     return { left, top, right };
   })();
 
-  // 拖入的自定义节点被选中时，展示「连线 / 删除」浮动操作条
-  const actionNode = nodes.find((item) => item.custom && item.id === activeNodeId && selectedIds.length < 2) || null;
+  // 任意节点被选中时，展示「追加节点 / 新增连接线 / 删除节点」浮动操作条
+  const actionNode = nodes.find((item) => item.id === activeNodeId && selectedIds.length < 2) || null;
 
   /** 拖入节点是否已建立连接线（无任何连线时提示「元素缺少连接」） */
   const hasConnection = (id: string) => userEdges.some((edge) => edge.from === id || edge.to === id);
@@ -756,7 +756,12 @@ const OriginalComponent = () => {
     return { x: n.x + 11, y: n.y + 11 };
   };
   const nodeHalfWidth = (n: NodeItem) => (n.type === 'task' ? 70 : n.type === 'gateway' ? 13 : 11);
-  const nodeById = (id: string) => nodes.find((item) => item.id === id)!;
+  /**
+   * 固定节点查找：节点被删除时返回只读占位（不进入 nodes 数组）。
+   * 这样既不会让连线/模拟计算崩溃，校验又能正常报出「流程缺少开始/结束节点」。
+   */
+  const nodeById = (id: string): NodeItem =>
+    nodes.find((item) => item.id === id) ?? { id, type: 'start', name: '', x: 0, y: 0 };
 
   /** 水平流向连线：源右边缘 → 目标左边缘；同高走直线，不同高走中位折线，目标在源左侧时退化为对角直线 */
   const horizontalEdge = (a: NodeItem, b: NodeItem) => {
@@ -791,11 +796,18 @@ const OriginalComponent = () => {
     horizontalEdge(gatewayNode, endNode),
   ];
 
+  /** 固定节点是否仍在画布上：被删除的节点对应的固定连线与标签不再绘制 */
+  const hasFixedNode = (n: NodeItem) => nodes.some((item) => item.id === n.id);
+  const hasLoop = hasFixedNode(gatewayNode) && hasFixedNode(submitNode);
+  const hasPassLabel = hasFixedNode(gatewayNode) && hasFixedNode(endNode);
+
   // 审核不通过：网关顶部 → 上方回退通道 → 回到「实施机构提交备案」顶部
   const gatewayTopX = nodeCenter(gatewayNode).x;
   const submitTopX = nodeCenter(submitNode).x;
   const loopLaneY = Math.min(submitNode.y, gatewayNode.y) - 60;
-  const loopPoints = `${gatewayTopX},${gatewayNode.y - 2} ${gatewayTopX},${loopLaneY} ${submitTopX},${loopLaneY} ${submitTopX},${submitNode.y - 6}`;
+  const loopPoints = hasLoop
+    ? `${gatewayTopX},${gatewayNode.y - 2} ${gatewayTopX},${loopLaneY} ${submitTopX},${loopLaneY} ${submitTopX},${submitNode.y - 6}`
+    : '';
 
   const passLabelX = (seqEdges[3].x1 + seqEdges[3].x2) / 2;
   const passLabelY = nodeCenter(gatewayNode).y - 9;
@@ -825,7 +837,7 @@ const OriginalComponent = () => {
     ['de1', startNode, submitNode], ['de2', submitNode, reviewNode],
     ['de3', reviewNode, gatewayNode], ['de4', gatewayNode, endNode],
   ] as [string, NodeItem, NodeItem][])
-    .filter(([, a, b]) => !hasUserPath(a.id, b.id))
+    .filter(([, a, b]) => hasFixedNode(a) && hasFixedNode(b) && !hasUserPath(a.id, b.id))
     .map(([id, a, b]) => ({ id, ...horizontalEdge(a, b) }));
 
   useEffect(() => {
@@ -1070,6 +1082,19 @@ const OriginalComponent = () => {
   };
 
   const stepIndex = step === 'design' ? 0 : 1;
+  /**
+   * 画布校验汇总：
+   * 错误 = 流程缺少结束节点 / 流程缺少开始节点 / 元素缺少连接（拖入节点未连线）。
+   * 前两类流程级错误在徽章悬浮浮层中列出，元素级错误在对应节点的红色角标上方提示。
+   * 当前演示数据没有 warn 节点，暂时没有警告的情况；黄色态代码保留以备后续启用。
+   */
+  const flowErrors: string[] = [];
+  if (!nodes.some((n) => n.type === 'end')) flowErrors.push('流程缺少结束节点');
+  if (!nodes.some((n) => n.type === 'start')) flowErrors.push('流程缺少开始节点');
+  const unconnectedCount = nodes.filter((n) => n.custom && !hasConnection(n.id)).length;
+  const errorCount = flowErrors.length + unconnectedCount;
+  const warningCount = nodes.filter((n) => n.warn).length;
+  const validateLevel = errorCount > 0 ? 'error' : warningCount > 0 ? 'warning' : 'ok';
   /** 当前选中连接线的演示配置；为 null 表示当前选中的是节点 */
   const edgeCfg = activeEdgeId ? edgeConfigOf(activeEdgeId) : null;
 
@@ -1085,7 +1110,7 @@ const OriginalComponent = () => {
         <input defaultValue={idValue} />
       </div>
       <div className="pd-prop-row-inline">
-        <label>节点名称：</label>
+        <label><span className="req">*</span>节点名称：</label>
         <input defaultValue={nameValue} placeholder="节点名称" />
       </div>
       <div className="pd-prop-row-inline">
@@ -1147,6 +1172,17 @@ const OriginalComponent = () => {
       activeMenu="process-management"
       breadcrumb="流程管理 / 流程设计"
       title={`流程设计 - ${modelName}`}
+      titleExtra={
+        <button
+          className="pd-header-back"
+          type="button"
+          onClick={() => { window.location.href = '/prototypes/process-management.html'; }}
+          title="返回流程设计列表"
+          aria-label="返回流程设计列表"
+        >
+          <ArrowLeft size={18} aria-hidden="true" />
+        </button>
+      }
       role={role}
       onRoleChange={setRole}
       roleOptions={['数据基础设施运营方']}
@@ -1184,7 +1220,7 @@ const OriginalComponent = () => {
           {step === 'design' ? (
             <div className="pd-designer">
               {/* 中间画布 */}
-              <div className="pd-canvas-wrap">
+              <div className="pd-canvas-wrap pd-canvas-wrap-design">
                 <div className="pd-canvas-toolbar">
                   <div className="pd-canvas-tools">
                     <button type="button" title="打开"><FolderOpen size={16} /></button>
@@ -1265,24 +1301,28 @@ const OriginalComponent = () => {
                         />
                       </Fragment>
                     ))}
-                    {/* 审核不通过：网关回到「实施机构提交备案」 */}
-                    <polyline
-                      points={loopPoints}
-                      fill="none"
-                      stroke={activeEdgeId === 'de_loop' ? '#1a73e8' : '#1a2943'}
-                      strokeWidth={activeEdgeId === 'de_loop' ? 2.5 : 1.5}
-                      markerEnd="url(#pd-arrow)"
-                    />
-                    <polyline
-                      className="pd-edge-hit"
-                      points={loopPoints}
-                      fill="none"
-                      stroke="transparent"
-                      strokeWidth={14}
-                      style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
-                      onMouseDown={(event) => event.stopPropagation()}
-                      onClick={(event) => { event.stopPropagation(); selectEdge('de_loop'); }}
-                    />
+                    {/* 审核不通过：网关回到「实施机构提交备案」（两端节点仍在时才绘制） */}
+                    {hasLoop && (
+                      <Fragment>
+                        <polyline
+                          points={loopPoints}
+                          fill="none"
+                          stroke={activeEdgeId === 'de_loop' ? '#1a73e8' : '#1a2943'}
+                          strokeWidth={activeEdgeId === 'de_loop' ? 2.5 : 1.5}
+                          markerEnd="url(#pd-arrow)"
+                        />
+                        <polyline
+                          className="pd-edge-hit"
+                          points={loopPoints}
+                          fill="none"
+                          stroke="transparent"
+                          strokeWidth={14}
+                          style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
+                          onMouseDown={(event) => event.stopPropagation()}
+                          onClick={(event) => { event.stopPropagation(); selectEdge('de_loop'); }}
+                        />
+                      </Fragment>
+                    )}
                     {/* 用户新增连接线：拖入节点之间手动建立的连线 */}
                     {userEdges.map((edge) => {
                       const from = nodes.find((item) => item.id === edge.from);
@@ -1311,20 +1351,24 @@ const OriginalComponent = () => {
                         </Fragment>
                       );
                     })}
-                    <text
-                      className="pd-edge-label pd-edge-label-hit"
-                      x={passLabelX} y={passLabelY} textAnchor="middle"
-                      style={{ pointerEvents: 'auto', cursor: 'pointer' }}
-                      onMouseDown={(event) => event.stopPropagation()}
-                      onClick={(event) => { event.stopPropagation(); selectEdge('de4'); }}
-                    >通过</text>
-                    <text
-                      className="pd-edge-label pd-edge-label-hit"
-                      x={rejectLabelX} y={rejectLabelY} textAnchor="middle"
-                      style={{ pointerEvents: 'auto', cursor: 'pointer' }}
-                      onMouseDown={(event) => event.stopPropagation()}
-                      onClick={(event) => { event.stopPropagation(); selectEdge('de_loop'); }}
-                    >不通过</text>
+                    {hasPassLabel && (
+                      <text
+                        className="pd-edge-label pd-edge-label-hit"
+                        x={passLabelX} y={passLabelY} textAnchor="middle"
+                        style={{ pointerEvents: 'auto', cursor: 'pointer' }}
+                        onMouseDown={(event) => event.stopPropagation()}
+                        onClick={(event) => { event.stopPropagation(); selectEdge('de4'); }}
+                      >通过</text>
+                    )}
+                    {hasLoop && (
+                      <text
+                        className="pd-edge-label pd-edge-label-hit"
+                        x={rejectLabelX} y={rejectLabelY} textAnchor="middle"
+                        style={{ pointerEvents: 'auto', cursor: 'pointer' }}
+                        onMouseDown={(event) => event.stopPropagation()}
+                        onClick={(event) => { event.stopPropagation(); selectEdge('de_loop'); }}
+                      >不通过</text>
+                    )}
                   </svg>
                   {/* 套索框选矩形 */}
                   {lassoRect && (
@@ -1396,8 +1440,13 @@ const OriginalComponent = () => {
                       {renderNodeBody(n)}
                       {n.warn && <span className="pd-node-badge">!</span>}
                       {n.custom && !hasConnection(n.id) && (
-                        <span className="pd-node-x" title="元素缺少连接">
+                        <span className="pd-node-x" tabIndex={0} aria-label="元素缺少连接">
                           <X size={11} strokeWidth={3} />
+                          {/* 元素缺少连接：悬浮在该节点的红色角标上方显示 */}
+                          <span className="pd-error-pop pd-error-pop-node" role="tooltip">
+                            <X size={12} strokeWidth={3} className="pd-error-pop-x" aria-hidden="true" />
+                            元素缺少连接
+                          </span>
                         </span>
                       )}
                       {/* 任务节点名称已显示在节点内部，其余节点（开始/网关/结束）在下方补充名称 */}
@@ -1406,8 +1455,29 @@ const OriginalComponent = () => {
                   ))}
                   </div>
                 </div>
-                <div className="pd-canvas-footer">
-                  <span className="pd-validate"><Check size={14} /> 0 错误：<span className="pd-validate-warn">1 警告</span></span>
+                <div className="pd-canvas-footer" />
+                {/* 画布中间下方的校验状态徽章：无错误无警告=绿 / 仅警告=黄 / 有错误=红 */}
+                <div
+                  className={'pd-validate-badge pd-validate-' + validateLevel}
+                  role="status"
+                  aria-label={`${errorCount} 错误，${warningCount} 警告`}
+                  tabIndex={flowErrors.length > 0 ? 0 : -1}
+                >
+                  {validateLevel === 'ok' ? <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+                    : validateLevel === 'error' ? <X size={16} strokeWidth={2.5} aria-hidden="true" />
+                      : <span className="pd-validate-mark" aria-hidden="true">!</span>}
+                  <span>{errorCount} 错误，{warningCount} 警告</span>
+                  {/* 流程级错误（缺少开始/结束节点）：鼠标悬浮在徽章上方时显示 */}
+                  {flowErrors.length > 0 && (
+                    <div className="pd-error-pop pd-error-pop-flow" role="tooltip">
+                      {flowErrors.map((message) => (
+                        <div className="pd-error-pop-row" key={message}>
+                          <X size={12} strokeWidth={3} className="pd-error-pop-x" aria-hidden="true" />
+                          <span>{message}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1551,7 +1621,22 @@ const OriginalComponent = () => {
                       {seqEdges.map((edge, index) => (
                         <polyline key={index} points={edge.points} fill="none" stroke="#1a2943" strokeWidth="2" markerEnd="url(#pd-arrow-dark)" />
                       ))}
-                      <polyline points={loopPoints} fill="none" stroke="#1a2943" strokeWidth="2" markerEnd="url(#pd-arrow-dark)" />
+                      {hasLoop && <polyline points={loopPoints} fill="none" stroke="#1a2943" strokeWidth="2" markerEnd="url(#pd-arrow-dark)" />}
+                      {userEdges.map((edge) => {
+                        const from = nodes.find((item) => item.id === edge.from);
+                        const to = nodes.find((item) => item.id === edge.to);
+                        if (!from || !to) return null;
+                        return (
+                          <polyline
+                            key={`u${edge.id}`}
+                            points={horizontalEdge(from, to).points}
+                            fill="none"
+                            stroke="#1a2943"
+                            strokeWidth="2"
+                            markerEnd="url(#pd-arrow-dark)"
+                          />
+                        );
+                      })}
                     </svg>
                     {/* 模拟启动按钮：置于第一个节点左上角，随流程图一起平移 */}
                     {simMode && nodes.length > 0 && (
@@ -1616,7 +1701,22 @@ const OriginalComponent = () => {
                           {seqEdges.map((edge, index) => (
                             <polyline key={`e${index}`} points={edge.points} fill="none" stroke="#1a2943" strokeWidth={2} vectorEffect="non-scaling-stroke" />
                           ))}
-                          <polyline points={loopPoints} fill="none" stroke="#1a2943" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                          {hasLoop && <polyline points={loopPoints} fill="none" stroke="#1a2943" strokeWidth={2} vectorEffect="non-scaling-stroke" />}
+                          {userEdges.map((edge) => {
+                            const from = nodes.find((item) => item.id === edge.from);
+                            const to = nodes.find((item) => item.id === edge.to);
+                            if (!from || !to) return null;
+                            return (
+                              <polyline
+                                key={`mu${edge.id}`}
+                                points={horizontalEdge(from, to).points}
+                                fill="none"
+                                stroke="#1a2943"
+                                strokeWidth={2}
+                                vectorEffect="non-scaling-stroke"
+                              />
+                            );
+                          })}
                           {nodes.map((n) => {
                             const size = nodeSize(n);
                             return n.type === 'start' || n.type === 'end' ? (

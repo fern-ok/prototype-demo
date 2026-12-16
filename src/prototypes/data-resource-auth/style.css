@@ -989,3 +989,389 @@
     min-width: 900px;
   }
 }
+
+/* ============ 选择资源目录弹窗 ============ */
+.rcp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, .45);
+}
+
+.rcp-modal {
+  width: 1020px;
+  max-width: calc(100vw - 32px);
+  height: 640px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .18);
+  overflow: hidden;
+}
+
+.rcp-header {
+  flex: 0 0 auto;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  border-bottom: 1px solid #eef1f6;
+}
+
+.rcp-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1f2329;
+}
+
+.rcp-close {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: #9097a3;
+  cursor: pointer;
+}
+
+.rcp-close:hover { color: #1f2329; }
+
+.rcp-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* 左侧行业树 */
+.rcp-industry {
+  flex: 0 0 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 12px 12px 16px;
+  border-right: 1px solid #eef1f6;
+}
+
+.rcp-industry-search {
+  position: relative;
+  flex: 0 0 auto;
+  margin-bottom: 10px;
+}
+
+.rcp-industry-search input {
+  width: 100%;
+  height: 32px;
+  padding: 0 28px 0 10px;
+  box-sizing: border-box;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #1f2329;
+  outline: none;
+}
+
+.rcp-industry-search input:focus { border-color: #0f63f4; }
+
+.rcp-industry-search svg {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #a8b1c1;
+}
+
+.rcp-industry-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.rcp-industry-item {
+  padding: 6px 10px;
+  border-radius: 3px;
+  color: #4b5563;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rcp-industry-item:hover { color: #0f63f4; background: #f5f9ff; }
+
+.rcp-industry-item.is-active {
+  color: #0f63f4;
+  background: #eef4ff;
+  font-weight: 600;
+}
+
+/* 中间筛选与列表 */
+.rcp-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 12px;
+}
+
+.rcp-filter {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rcp-filter label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  height: auto;
+  color: #1f2329;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.rcp-filter label > span {
+  flex: 0 0 auto;
+  line-height: 18px;
+}
+
+.rcp-filter input,
+.rcp-filter select {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  background: #fff;
+  color: #1f2329;
+  font-size: 12px;
+  outline: none;
+}
+
+.rcp-filter input:focus,
+.rcp-filter select:focus { border-color: #0f63f4; }
+
+.rcp-actions {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+
+.rcp-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.rcp-table {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 13px;
+  table-layout: fixed;
+}
+
+.rcp-table th {
+  height: 44px;
+  padding: 0 10px;
+  background: #eef4ff;
+  color: #1f2329;
+  font-weight: 600;
+  text-align: left;
+  border-bottom: 1px solid #e4e7ed;
+  white-space: nowrap;
+}
+
+.rcp-table td {
+  height: 44px;
+  padding: 0 10px;
+  color: #4b5563;
+  border-bottom: 1px solid #eef1f6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rcp-table tbody tr:hover td { background: #f7faff; }
+.rcp-table tbody tr.is-selected td { background: #f0f7ff; }
+.rcp-col-check { width: 44px; }
+.rcp-col-index { width: 56px; }
+.rcp-empty-row { text-align: center; color: #909399; }
+
+.rcp-pagination {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  color: #111827;
+  font-size: 13px;
+}
+
+.rcp-pages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rcp-page-btn,
+.rcp-page-num {
+  min-width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: #fff;
+  color: #555f70;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.rcp-page-btn:disabled { color: #b7beca; cursor: not-allowed; }
+.rcp-page-num.is-active { background: #0f63f4; border-color: #0f63f4; color: #fff; }
+
+.rcp-page-size,
+.rcp-jump-input {
+  height: 26px;
+  border: 1px solid #d7dce6;
+  border-radius: 3px;
+  background: #fff;
+  color: #4b5563;
+  font-size: 12px;
+}
+
+.rcp-page-size { padding: 0 6px; }
+.rcp-jump-input { width: 38px; text-align: center; }
+.rcp-jump { color: #4b5563; }
+
+/* 右侧已选资源目录 */
+.rcp-selected {
+  flex: 0 0 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 12px 12px;
+  border-left: 1px solid #eef1f6;
+}
+
+.rcp-selected-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  color: #1f2329;
+  font-size: 13px;
+  border-bottom: 1px solid #eef1f6;
+}
+
+.rcp-clear {
+  border: 0;
+  background: transparent;
+  color: #f56c6c;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.rcp-selected-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.rcp-selected-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #909399;
+  font-size: 13px;
+}
+
+.rcp-empty-box {
+  width: 76px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e4e7ed;
+  border-radius: 6px;
+  background: #f7f9fc;
+  color: #c0c4cc;
+}
+
+.rcp-selected-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 4px;
+  border-bottom: 1px solid #f0f2f5;
+  font-size: 13px;
+  color: #1f2329;
+}
+
+.rcp-selected-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rcp-selected-item button {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: #909399;
+  cursor: pointer;
+  padding: 0;
+}
+
+.rcp-selected-item button:hover { color: #d54941; }
+
+.rcp-footer {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid #eef1f6;
+}
+
+/* 表单内已选资源目录标签 */
+.catalog-picked-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.catalog-picked-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 3px;
+  background: #eef4ff;
+  color: #0052d9;
+  font-size: 12px;
+}

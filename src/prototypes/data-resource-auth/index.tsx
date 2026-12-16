@@ -8,7 +8,7 @@
  */
 
 import { useMemo, useState, useRef, useEffect } from 'react';
-import { Paperclip, PlusCircle, Trash2, Upload, Download, ShieldCheck } from 'lucide-react';
+import { Paperclip, PlusCircle, Search, Trash2, Upload, Download, ShieldCheck, X } from 'lucide-react';
 import Layout from '../../common/Layout';
 import specContent from './spec.md?raw';
 import changeLogContent from './change.md?raw';
@@ -48,6 +48,39 @@ interface AuthRecordItem {
 }
 
 const STATUSES = ['待初审', '初审不通过', '待复审', '复审不通过', '复审通过'];
+
+/** 选择资源目录弹窗：资源行业树 */
+const PICKER_INDUSTRIES = ['农、林、牧、渔业', '采矿业', '制造业', '电力、热力、燃气及水生产和供应业', '建筑业', '批发和零售业', '交通运输、仓储和邮政业', '住宿和餐饮业', '信息传输、软件和信息技术服务业', '金融业', '房地产业', '科学研究和技术服务业', '租赁和商务服务业', '水利、环境和公共设施管理业', '居民服务、修理和其他服务业', '教育', '卫生和社会工作', '文化、体育和娱乐业', '公共管理、社会保障和社会组织', '国际组织'];
+
+/** 选择资源目录弹窗：可供选择的资源目录 */
+interface ResourceCatalogOption {
+  id: number;
+  name: string;
+  industry: string;
+  /** 资源持有方 */
+  holder: string;
+  /** 数据源挂载平台 */
+  platform: string;
+}
+
+const RESOURCE_CATALOG_OPTIONS: ResourceCatalogOption[] = [
+  { id: 1, name: '测试0904', industry: '稻谷种植', holder: '湖南天河国云科技有限公司', platform: '数据开发中心' },
+  { id: 2, name: '医保结算数据资源', industry: '综合医院', holder: '大数据中心', platform: '数据开发中心' },
+  { id: 3, name: '交通出行数据资源', industry: '公路旅客运输', holder: '长沙数字科技有限公司', platform: '可信数据空间' },
+  { id: 4, name: '气象观测数据资源', industry: '气象服务', holder: '杭州数创科技股份有限公司', platform: '可信数据空间' },
+  { id: 5, name: '企业信用数据资源', industry: '公共管理、社会保障和社会组织', holder: '湖南数据产业集团有限公司', platform: '数据开发中心' }
+];
+
+const PICKER_PLATFORM_OPTIONS = ['数据开发中心', '可信数据空间'];
+
+/** 行业树大类与资源明细行业（叶子）的对应关系，用于左侧行业树筛选 */
+const PICKER_INDUSTRY_MAP: Record<string, string[]> = {
+  '农、林、牧、渔业': ['稻谷种植'],
+  '卫生和社会工作': ['综合医院'],
+  '交通运输、仓储和邮政业': ['公路旅客运输'],
+  '科学研究和技术服务业': ['气象服务'],
+  '公共管理、社会保障和社会组织': ['公共管理、社会保障和社会组织']
+};
 
 const authRecordSeed: AuthRecordItem[] = [
   { id: 1, resourceName: '湖南省医疗就诊数据', industry: '医疗健康', initiator: '实施机构', authTime: '2026-06-15 14:20:00' },
@@ -237,6 +270,19 @@ const OriginalComponent = () => {
   });
   const [applyErrors, setApplyErrors] = useState<Record<string, string>>({});
 
+  // 选择资源目录弹窗（数据资源授权 / 数据资源申请共用）
+  const [pickerFor, setPickerFor] = useState<'auth' | 'apply' | null>(null);
+  const [authCatalogs, setAuthCatalogs] = useState<ResourceCatalogOption[]>([]);
+  const [applyCatalogs, setApplyCatalogs] = useState<ResourceCatalogOption[]>([]);
+  /** 弹窗内暂选的资源 id，点击确定后才写回表单 */
+  const [pickerDraft, setPickerDraft] = useState<number[]>([]);
+  const [pickerIndustry, setPickerIndustry] = useState('');
+  const [pickerIndustryKeyword, setPickerIndustryKeyword] = useState('');
+  const [pickerForm, setPickerForm] = useState({ name: '', holder: '', platform: '' });
+  const [pickerQuery, setPickerQuery] = useState({ name: '', holder: '', platform: '' });
+  const [pickerPage, setPickerPage] = useState(1);
+  const [pickerPageSize, setPickerPageSize] = useState(10);
+
   // Auth record modal state
   const [authSearchResourceName, setAuthSearchResourceName] = useState('');
   const [authSearchInitiator, setAuthSearchInitiator] = useState('');
@@ -361,6 +407,7 @@ const OriginalComponent = () => {
       authEnd: '2026-02-28',
       authType: '分领域授权运营'
     });
+    setAuthCatalogs([]);
     setAuthErrors({});
     setShowAuthModal(true);
   };
@@ -403,8 +450,70 @@ const OriginalComponent = () => {
   // 打开数据资源申请弹窗（运营机构）
   const handleOpenApply = () => {
     setApplyForm({ authName: '', agentName: '', agentPhone: '', applyDesc: '', devPlanFile: '' });
+    setApplyCatalogs([]);
     setApplyErrors({});
     setShowApplyModal(true);
+  };
+
+  /* ---- 选择资源目录弹窗 ---- */
+  const pickerFiltered = useMemo(() => RESOURCE_CATALOG_OPTIONS.filter(item => {
+    if (pickerIndustry) {
+      const leafList = PICKER_INDUSTRY_MAP[pickerIndustry];
+      const matched = item.industry === pickerIndustry || item.industry.includes(pickerIndustry) || (leafList ? leafList.includes(item.industry) : false);
+      if (!matched) return false;
+    }
+    if (pickerQuery.name && !item.name.includes(pickerQuery.name)) return false;
+    if (pickerQuery.holder && !item.holder.includes(pickerQuery.holder)) return false;
+    if (pickerQuery.platform && item.platform !== pickerQuery.platform) return false;
+    return true;
+  }), [pickerIndustry, pickerQuery]);
+
+  const pickerTotalPages = Math.max(1, Math.ceil(pickerFiltered.length / pickerPageSize));
+  const pickerSafePage = Math.min(pickerPage, pickerTotalPages);
+  const pickerRows = pickerFiltered.slice((pickerSafePage - 1) * pickerPageSize, pickerSafePage * pickerPageSize);
+
+  const openCatalogPicker = (target: 'auth' | 'apply') => {
+    const selected = target === 'auth' ? authCatalogs : applyCatalogs;
+    setPickerFor(target);
+    setPickerDraft(selected.map(item => item.id));
+    setPickerIndustry('');
+    setPickerIndustryKeyword('');
+    setPickerForm({ name: '', holder: '', platform: '' });
+    setPickerQuery({ name: '', holder: '', platform: '' });
+    setPickerPage(1);
+  };
+
+  const closeCatalogPicker = () => setPickerFor(null);
+
+  const handlePickerQuery = () => {
+    setPickerQuery(pickerForm);
+    setPickerPage(1);
+  };
+
+  const handlePickerReset = () => {
+    const empty = { name: '', holder: '', platform: '' };
+    setPickerForm(empty);
+    setPickerQuery(empty);
+    setPickerPage(1);
+  };
+
+  const togglePickerRow = (id: number) => {
+    setPickerDraft(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  };
+
+  const togglePickerAll = () => {
+    const ids = pickerRows.map(item => item.id);
+    const allChecked = ids.length > 0 && ids.every(id => pickerDraft.includes(id));
+    setPickerDraft(prev => allChecked
+      ? prev.filter(id => !ids.includes(id))
+      : Array.from(new Set([...prev, ...ids])));
+  };
+
+  const confirmCatalogPicker = () => {
+    const selected = RESOURCE_CATALOG_OPTIONS.filter(item => pickerDraft.includes(item.id));
+    if (pickerFor === 'auth') setAuthCatalogs(selected);
+    else if (pickerFor === 'apply') setApplyCatalogs(selected);
+    setPickerFor(null);
   };
 
   // 提交数据资源申请（运营机构）
@@ -1065,10 +1174,15 @@ const OriginalComponent = () => {
               <label><span className="required">*</span> 数据资源目录</label>
               <div className="field-wrap">
                 <div className="catalog-row">
-                  <span className="catalog-selected">已选(0)</span>
-                  <button type="button" className="catalog-add-btn" title="选择数据资源目录"><PlusCircle size={16} /></button>
-                  <button type="button" className="catalog-delete-btn" title="清空已选"><Trash2 size={15} /></button>
+                  <span className="catalog-selected">已选({authCatalogs.length})</span>
+                  <button type="button" className="catalog-add-btn" title="选择数据资源目录" onClick={() => openCatalogPicker('auth')}><PlusCircle size={16} /></button>
+                  <button type="button" className="catalog-delete-btn" title="清空已选" onClick={() => setAuthCatalogs([])}><Trash2 size={15} /></button>
                 </div>
+                {authCatalogs.length > 0 && (
+                  <div className="catalog-picked-tags">
+                    {authCatalogs.map(item => <span className="catalog-picked-tag" key={item.id}>{item.name}</span>)}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1200,10 +1314,15 @@ const OriginalComponent = () => {
               <label><span className="required">*</span> 数据资源目录</label>
               <div className="field-wrap">
                 <div className="catalog-row">
-                  <span className="catalog-selected">已选(0)</span>
-                  <button type="button" className="catalog-add-btn" title="选择数据资源目录"><PlusCircle size={16} /></button>
-                  <button type="button" className="catalog-delete-btn" title="清空已选"><Trash2 size={15} /></button>
+                  <span className="catalog-selected">已选({applyCatalogs.length})</span>
+                  <button type="button" className="catalog-add-btn" title="选择数据资源目录" onClick={() => openCatalogPicker('apply')}><PlusCircle size={16} /></button>
+                  <button type="button" className="catalog-delete-btn" title="清空已选" onClick={() => setApplyCatalogs([])}><Trash2 size={15} /></button>
                 </div>
+                {applyCatalogs.length > 0 && (
+                  <div className="catalog-picked-tags">
+                    {applyCatalogs.map(item => <span className="catalog-picked-tag" key={item.id}>{item.name}</span>)}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1215,6 +1334,191 @@ const OriginalComponent = () => {
       </div>
     </div>
   );
+
+  /** 选择资源目录弹窗：左侧行业树 + 中间筛选列表 + 右侧已选目录，数据资源授权与数据资源申请共用 */
+  const renderCatalogPickerModal = () => {
+    if (!pickerFor) return null;
+    const selectedOptions = RESOURCE_CATALOG_OPTIONS.filter(item => pickerDraft.includes(item.id));
+    const pageIds = pickerRows.map(item => item.id);
+    const allChecked = pageIds.length > 0 && pageIds.every(id => pickerDraft.includes(id));
+    const filteredIndustries = PICKER_INDUSTRIES.filter(item => !pickerIndustryKeyword.trim() || item.includes(pickerIndustryKeyword.trim()));
+    return (
+      <div className="rcp-overlay" onClick={closeCatalogPicker}>
+        <div className="rcp-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="rcp-header">
+            <h3>选择资源目录</h3>
+            <button className="rcp-close" onClick={closeCatalogPicker} aria-label="关闭"><X size={18} /></button>
+          </div>
+          <div className="rcp-content">
+            <aside className="rcp-industry">
+              <div className="rcp-industry-search">
+                <input
+                  type="text"
+                  placeholder="请输入搜索关键字"
+                  value={pickerIndustryKeyword}
+                  onChange={(e) => setPickerIndustryKeyword(e.target.value)}
+                />
+                <Search size={15} />
+              </div>
+              <div className="rcp-industry-list">
+                <div
+                  className={'rcp-industry-item' + (pickerIndustry === '' ? ' is-active' : '')}
+                  onClick={() => { setPickerIndustry(''); setPickerPage(1); }}
+                >全部</div>
+                {filteredIndustries.map(item => (
+                  <div
+                    key={item}
+                    className={'rcp-industry-item' + (pickerIndustry === item ? ' is-active' : '')}
+                    onClick={() => { setPickerIndustry(item); setPickerPage(1); }}
+                    title={item}
+                  >{item}</div>
+                ))}
+              </div>
+            </aside>
+
+            <section className="rcp-main">
+              <div className="rcp-filter">
+                <label>
+                  <span>资源名称：</span>
+                  <input
+                    type="text"
+                    placeholder="请输入"
+                    value={pickerForm.name}
+                    onChange={(e) => setPickerForm({ ...pickerForm, name: e.target.value })}
+                  />
+                </label>
+                <label>
+                  <span>资源持有方：</span>
+                  <input
+                    type="text"
+                    placeholder="请输入"
+                    value={pickerForm.holder}
+                    onChange={(e) => setPickerForm({ ...pickerForm, holder: e.target.value })}
+                  />
+                </label>
+                <label>
+                  <span>数据源挂载平台：</span>
+                  <select
+                    value={pickerForm.platform}
+                    onChange={(e) => setPickerForm({ ...pickerForm, platform: e.target.value })}
+                  >
+                    <option value="">请选择</option>
+                    {PICKER_PLATFORM_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                  </select>
+                </label>
+              </div>
+              <div className="rcp-actions">
+                <button className="btn btn-primary btn-sm" onClick={handlePickerQuery}>查询</button>
+                <button className="btn btn-default btn-sm" onClick={handlePickerReset}>重置</button>
+              </div>
+              <div className="rcp-table-wrap">
+                <table className="rcp-table">
+                  <thead>
+                    <tr>
+                      <th className="rcp-col-check">
+                        <input
+                          type="checkbox"
+                          checked={allChecked}
+                          disabled={pageIds.length === 0}
+                          onChange={togglePickerAll}
+                          aria-label="全选当前页"
+                        />
+                      </th>
+                      <th className="rcp-col-index">序号</th>
+                      <th>资源名称</th>
+                      <th>行业分类</th>
+                      <th>资源持有方</th>
+                      <th>数据源挂载平台</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pickerRows.length === 0 ? (
+                      <tr><td colSpan={6} className="rcp-empty-row">暂无数据</td></tr>
+                    ) : pickerRows.map((item, index) => (
+                      <tr key={item.id} className={pickerDraft.includes(item.id) ? 'is-selected' : ''}>
+                        <td className="rcp-col-check">
+                          <input
+                            type="checkbox"
+                            checked={pickerDraft.includes(item.id)}
+                            onChange={() => togglePickerRow(item.id)}
+                            aria-label={'选择 ' + item.name}
+                          />
+                        </td>
+                        <td className="rcp-col-index">{(pickerSafePage - 1) * pickerPageSize + index + 1}</td>
+                        <td title={item.name}>{item.name}</td>
+                        <td title={item.industry}>{item.industry}</td>
+                        <td title={item.holder}>{item.holder}</td>
+                        <td title={item.platform}>{item.platform}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="rcp-pagination">
+                <span className="rcp-total">共{pickerFiltered.length}条记录</span>
+                <div className="rcp-pages">
+                  <button className="rcp-page-btn" disabled={pickerSafePage <= 1} onClick={() => setPickerPage(Math.max(1, pickerSafePage - 1))} aria-label="上一页">‹</button>
+                  {Array.from({ length: pickerTotalPages }, (_, i) => i + 1).map(p => (
+                    <button
+                      key={p}
+                      className={'rcp-page-num' + (p === pickerSafePage ? ' is-active' : '')}
+                      onClick={() => setPickerPage(p)}
+                    >{p}</button>
+                  ))}
+                  <button className="rcp-page-btn" disabled={pickerSafePage >= pickerTotalPages} onClick={() => setPickerPage(Math.min(pickerTotalPages, pickerSafePage + 1))} aria-label="下一页">›</button>
+                  <select
+                    className="rcp-page-size"
+                    value={pickerPageSize}
+                    onChange={(e) => { setPickerPageSize(Number(e.target.value)); setPickerPage(1); }}
+                  >
+                    <option value={10}>10条/页</option>
+                    <option value={20}>20条/页</option>
+                    <option value={50}>50条/页</option>
+                  </select>
+                  <span className="rcp-jump">跳至</span>
+                  <input
+                    className="rcp-jump-input"
+                    type="number"
+                    min={1}
+                    max={pickerTotalPages}
+                    value={pickerSafePage}
+                    onChange={(e) => { const v = Number(e.target.value); if (v >= 1 && v <= pickerTotalPages) setPickerPage(v); }}
+                  />
+                  <span className="rcp-jump">页</span>
+                </div>
+              </div>
+            </section>
+
+            <aside className="rcp-selected">
+              <div className="rcp-selected-head">
+                <span>已选资源目录（{selectedOptions.length}）</span>
+                <button type="button" className="rcp-clear" onClick={() => setPickerDraft([])}>清空</button>
+              </div>
+              <div className="rcp-selected-body">
+                {selectedOptions.length === 0 ? (
+                  <div className="rcp-selected-empty">
+                    <div className="rcp-empty-box"><Search size={30} /></div>
+                    <span>暂无数据</span>
+                  </div>
+                ) : (
+                  selectedOptions.map(item => (
+                    <div className="rcp-selected-item" key={item.id}>
+                      <span title={item.name}>{item.name}</span>
+                      <button type="button" onClick={() => togglePickerRow(item.id)} aria-label={'移除 ' + item.name}><X size={13} /></button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </aside>
+          </div>
+          <div className="rcp-footer">
+            <button className="btn btn-default" onClick={closeCatalogPicker}>取消</button>
+            <button className="btn btn-primary" onClick={confirmCatalogPicker}>确定</button>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <Layout
@@ -1246,6 +1550,7 @@ const OriginalComponent = () => {
       {showCreateModal && renderCreateModal()}
       {showAuthModal && renderAuthModal()}
       {showApplyModal && renderApplyModal()}
+      {renderCatalogPickerModal()}
     </Layout>
   );
 };

@@ -333,10 +333,10 @@ const seedResources: Resource[] = [
     { status: '变更不通过', time: '2026-08-06 11:20:33', field: '资源摘要', oldValue: '湖南省域内稻谷种植相关数据。', newValue: '全国稻谷种植相关数据，覆盖各省份。', operator: '湖南省农业农村厅', opinion: '请补充覆盖范围说明', snapshot: changeSnapshots[2] },
     { status: '变更中', time: '2026-08-06 11:18:06', field: '更新频率', oldValue: '每月', newValue: '每日', operator: '湖南省农业农村厅', opinion: '', snapshot: changeSnapshots[3] },
   ] },
-  { id: 11, name: '已通过-交通出行数据资源', industry: '公路旅客运输,城市轨道交通', reviewStatus: '已通过', mountStatus: '已挂载', syncStatus: '是', createdAt: '2026-07-20 10:12:33', updatedAt: '2026-07-20 10:15:08', provider: '湖南省交通运输厅', holder: '数源机构', govCatalog: seedGovCatalogs[0] },
-  { id: 12, name: '已通过-气象观测数据资源', industry: '气象服务', reviewStatus: '已通过', mountStatus: '已挂载', syncStatus: '是', createdAt: '2026-07-15 09:40:12', updatedAt: '2026-07-15 09:42:50', provider: '湖南省气象局', holder: '数源机构', govCatalog: seedGovCatalogs[1] },
-  { id: 13, name: '已通过-教育资源统计数据', industry: '教育', reviewStatus: '已通过', mountStatus: '已挂载', syncStatus: '是', createdAt: '2026-07-10 14:26:41', updatedAt: '2026-07-10 14:29:03', provider: '湖南省教育厅', holder: '数源机构', govCatalog: seedGovCatalogs[2] },
-  { id: 14, name: '已通过-企业信用数据资源', industry: '公共管理、社会保障和社会组织', reviewStatus: '已通过', mountStatus: '已挂载', syncStatus: '是', createdAt: '2026-07-02 16:05:19', updatedAt: '2026-07-02 16:08:44', provider: '湖南省市场监督管理局', holder: '数源机构', govCatalog: seedGovCatalogs[3] },
+  { id: 11, name: '已通过-交通出行数据资源', industry: '公路旅客运输,城市轨道交通', reviewStatus: '已通过', mountStatus: '已挂载', syncStatus: '是', createdAt: '2026-07-20 10:12:33', updatedAt: '2026-07-20 10:15:08', provider: '湖南省交通运输厅', holder: '湖南天河国云科技有限公司', govCatalog: seedGovCatalogs[0] },
+  { id: 12, name: '已通过-气象观测数据资源', industry: '气象服务', reviewStatus: '已通过', mountStatus: '已挂载', syncStatus: '是', createdAt: '2026-07-15 09:40:12', updatedAt: '2026-07-15 09:42:50', provider: '湖南省气象局', holder: '长沙数字科技有限公司', govCatalog: seedGovCatalogs[1] },
+  { id: 13, name: '已通过-教育资源统计数据', industry: '教育', reviewStatus: '已通过', mountStatus: '已挂载', syncStatus: '是', createdAt: '2026-07-10 14:26:41', updatedAt: '2026-07-10 14:29:03', provider: '湖南省教育厅', holder: '杭州数创科技股份有限公司', govCatalog: seedGovCatalogs[2] },
+  { id: 14, name: '已通过-企业信用数据资源', industry: '公共管理、社会保障和社会组织', reviewStatus: '已通过', mountStatus: '已挂载', syncStatus: '是', createdAt: '2026-07-02 16:05:19', updatedAt: '2026-07-02 16:08:44', provider: '湖南省市场监督管理局', holder: '湖南数据产业集团有限公司', govCatalog: seedGovCatalogs[3] },
 ];
 
 const statusClass = (status: Resource['reviewStatus'] | Resource['mountStatus'] | Resource['syncStatus']) => {
@@ -381,6 +381,8 @@ const auditTrail = (item: Resource) => {
 const OriginalComponent = () => {
   const [keyword, setKeyword] = useState('');
   const [resourceName, setResourceName] = useState('');
+  /** 资源持有方筛选（输入框模糊匹配） */
+  const [holder, setHolder] = useState('');
   const [reviewStatus, setReviewStatus] = useState('');
   const [mountStatus, setMountStatus] = useState('');
   const [industry, setIndustry] = useState('');
@@ -395,16 +397,31 @@ const OriginalComponent = () => {
   const [action, setAction] = useState<{ type: ActionType; item: Resource } | null>(null);
   /** 「更多」操作下拉：记录当前展开的行 id */
   const [moreFor, setMoreFor] = useState<number | null>(null);
+  /** 刷新按钮冷却：点击后进入 30 秒倒计时，期间不可再次点击 */
+  const [refreshCooldown, setRefreshCooldown] = useState(0);
+
+  useEffect(() => {
+    if (refreshCooldown <= 0) return;
+    const timer = setTimeout(() => setRefreshCooldown(prev => prev - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [refreshCooldown]);
+
+  const handleRefresh = () => {
+    if (refreshCooldown > 0) return;
+    setPage(1);
+    setRefreshCooldown(30);
+  };
 
   const filtered = useMemo(() => seedResources.filter(item =>
     (!keyword || item.name.includes(keyword) || item.industry.includes(keyword)) &&
     (!resourceName || item.name.includes(resourceName)) &&
+    (!holder || item.holder.includes(holder)) &&
     (!reviewStatus || item.reviewStatus === reviewStatus) &&
     (!mountStatus || item.mountStatus === mountStatus) &&
     (!industry || item.industry.includes(industry)) &&
     (!createdStart || item.createdAt.slice(0, 10) >= createdStart) &&
     (!createdEnd || item.createdAt.slice(0, 10) <= createdEnd)
-  ), [keyword, resourceName, reviewStatus, mountStatus, industry, createdStart, createdEnd]);
+  ), [keyword, resourceName, holder, reviewStatus, mountStatus, industry, createdStart, createdEnd]);
 
   // 分页：总页数由筛选结果与每页条数计算；筛选后若当前页超出范围则收敛到最后一页
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -419,7 +436,7 @@ const OriginalComponent = () => {
   }, [moreFor]);
 
   const reset = () => {
-    setKeyword(''); setResourceName(''); setReviewStatus(''); setMountStatus('');
+    setKeyword(''); setResourceName(''); setHolder(''); setReviewStatus(''); setMountStatus('');
     setIndustry(''); setCreatedStart(''); setCreatedEnd(''); setPage(1);
   };
 
@@ -456,10 +473,11 @@ const OriginalComponent = () => {
           <section className="catalog-main">
             <div className="filter-panel">
               <label>资源名称<input value={resourceName} onChange={e => setResourceName(e.target.value)} placeholder="请输入" /></label>
+              <label>资源持有方<input value={holder} onChange={e => setHolder(e.target.value)} placeholder="请输入" /></label>
               <label>审核状态<select value={reviewStatus} onChange={e => setReviewStatus(e.target.value)}><option value="">请选择</option>{reviewStatuses.map(status => <option key={status}>{status}</option>)}</select></label>
               <label>数据源挂载状态<select value={mountStatus} onChange={e => setMountStatus(e.target.value)}><option value="">请选择</option><option>待挂载</option><option>已挂载</option></select></label>
               <label className="date-label">创建时间<div className="date-range"><input type="date" value={createdStart} onChange={e => setCreatedStart(e.target.value)} /><span>-</span><input type="date" value={createdEnd} onChange={e => setCreatedEnd(e.target.value)} /></div></label>
-              <div className="filter-actions"><button className="btn primary" onClick={() => setPage(1)}>查询</button><button className="btn" onClick={reset}>重置</button><button className="btn" onClick={() => setPage(1)}>刷新</button><button className="btn primary add-button" onClick={() => setShowAdd(true)}><Plus size={16} />新增</button></div>
+              <div className="filter-actions"><button className="btn primary" onClick={() => setPage(1)}>查询</button><button className="btn" onClick={reset}>重置</button><button className="btn refresh-btn" disabled={refreshCooldown > 0} title={refreshCooldown > 0 ? `刷新过于频繁，请 ${refreshCooldown} 秒后再试` : undefined} onClick={handleRefresh}><RefreshCw size={14} />{refreshCooldown > 0 ? `刷新(${refreshCooldown}s)` : '刷新'}</button><button className="btn primary add-button" onClick={() => setShowAdd(true)}><Plus size={16} />新增</button></div>
             </div>
             <div className="table-heading" />
             <div className="table-wrap">

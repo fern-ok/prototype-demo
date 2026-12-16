@@ -5,7 +5,7 @@
  * 提供统一的侧边栏和顶部栏布局，供各业务页面复用
  */
 
-import { ChevronDown, DatabaseZap, FileText, FolderOpen, History, Home, ShieldCheck, Shield, FileSearch, FileCheck, KeyRound, X, Bell, LayoutDashboard, ClipboardList, ListTree, Settings2, Search, Monitor, Workflow, Layers, LogIn } from 'lucide-react';
+import { ChevronDown, DatabaseZap, FileText, FolderOpen, History, Home, ShieldCheck, Shield, FileSearch, FileCheck, KeyRound, X, Bell, LayoutDashboard, ListTree, Settings2, Search, Monitor, Workflow, Layers, LogIn } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState, useMemo, useCallback, useEffect, useRef, createElement, type ReactNode, type ComponentType, type MouseEvent as ReactMouseEvent } from 'react';
 import messageTemplateTable from '../database/message-templates.json';
@@ -66,12 +66,22 @@ const SIDEBAR_MENU: NavEntry[] = [
     ]
   },
   { type: 'link', key: 'product-security-review', label: '产品安全审查', icon: ShieldCheck, href: '/prototypes/product-security-review.html' },
-  { type: 'link', key: 'product-registration', label: '产品登记', icon: ClipboardList, href: '/prototypes/product-registration.html' },
   { type: 'link', key: 'data-resource-catalog', label: '数据资源目录', icon: ListTree, href: '/prototypes/data-resource-catalog.html' },
   { type: 'link', key: 'data-resource-auth', label: '数据资源授权/申请', icon: KeyRound, href: '/prototypes/data-resource-auth.html' },
   { type: 'link', key: 'data-resource-review', label: '数据资源初审', icon: FileSearch, href: '/prototypes/data-resource-review.html' },
   { type: 'link', key: 'data-resource-recheck', label: '数据资源复审', icon: FileCheck, href: '/prototypes/data-resource-recheck.html' },
   { type: 'link', key: 'product-lifecycle', label: '产品库', icon: Workflow, href: '/prototypes/product-lifecycle.html' },
+  {
+    type: 'group',
+    key: '产品开发管理',
+    label: '产品开发管理',
+    icon: Layers,
+    items: [
+      { key: 'data-product-management', label: '数据产品管理' },
+      { key: 'product-registration', label: '产品登记' },
+      { key: 'product-listing', label: '产品上下架', roles: ['运营机构', '其他经营主体'] }
+    ]
+  },
   {
     type: 'group',
     key: '产品再开发管理',
@@ -247,7 +257,7 @@ async function loadSpaModuleComponent(key: string, previousKey: string | null): 
 
 interface LayoutProps {
   children: ReactNode;
-  activeMenu: 'implement-org-workbench' | 'other-entity-workbench' | 'data-management-workbench' | 'log-audit' | 'product-service-filing' | 'operation-agreement-filing' | 'implementation-plan-joint-review' | 'other-entity-filing' | 'product-registration' | 'product-security-review' | 'data-resource-catalog' | 'data-resource-auth' | 'data-resource-review' | 'data-resource-recheck' | 'product-lifecycle' | 'product-subscription-supervision' | 'subscription-order-supervision' | 'redev-data-product-supervision' | 'demand-management' | 'domain-management' | 'industry-dept-management' | 'unified-catalog-query' | 'monitoring-dashboard' | 'implementation-org-filing' | 'implementation-plan-filing' | 'operation-org-filing' | 'institution-supervision' | 'business-overview' | 'pending-implementation-org-filing' | 'pending-implementation-plan-filing' | 'pending-operation-org-filing' | 'pending-operation-agreement-filing' | 'pending-data-resource-catalog' | 'pending-data-resource-auth' | 'process-management' | 'process-form' | 'process-category' | 'redev-agreement-upload' | 'scene-application';
+  activeMenu: 'implement-org-workbench' | 'other-entity-workbench' | 'data-management-workbench' | 'log-audit' | 'product-service-filing' | 'operation-agreement-filing' | 'implementation-plan-joint-review' | 'other-entity-filing' | 'product-registration' | 'product-security-review' | 'data-resource-catalog' | 'data-resource-auth' | 'data-resource-review' | 'data-resource-recheck' | 'product-lifecycle' | 'product-listing' | 'data-product-management' | 'product-subscription-supervision' | 'subscription-order-supervision' | 'redev-data-product-supervision' | 'demand-management' | 'domain-management' | 'industry-dept-management' | 'unified-catalog-query' | 'monitoring-dashboard' | 'implementation-org-filing' | 'implementation-plan-filing' | 'operation-org-filing' | 'institution-supervision' | 'business-overview' | 'pending-implementation-org-filing' | 'pending-implementation-plan-filing' | 'pending-operation-org-filing' | 'pending-operation-agreement-filing' | 'pending-data-resource-catalog' | 'pending-data-resource-auth' | 'process-management' | 'process-form' | 'process-category' | 'redev-agreement-upload' | 'scene-application';
   breadcrumb: string;
   role: string;
   onRoleChange: (role: string) => void;
@@ -371,9 +381,10 @@ const Layout = ({ children, activeMenu, breadcrumb, role, onRoleChange, onAuthRe
   const parentMenu = (activeMenu === 'unified-catalog-query' || activeMenu === 'product-lifecycle')
     ? ''
     : (activeMenu === 'domain-management' || activeMenu === 'industry-dept-management') ? '系统管理'
-      : (activeMenu === 'product-security-review' || activeMenu === 'product-registration' || activeMenu === 'data-resource-catalog' || activeMenu === 'data-resource-review' || activeMenu === 'data-resource-recheck') ? '数据产品开发管理'
+      : (activeMenu === 'product-security-review' || activeMenu === 'data-resource-catalog' || activeMenu === 'data-resource-review' || activeMenu === 'data-resource-recheck') ? '数据产品开发管理'
     : (activeMenu === 'implement-org-workbench' || activeMenu === 'other-entity-workbench') ? '工作台'
       : (activeMenu === 'data-management-workbench' || activeMenu === 'log-audit') ? '数据管理部门'
+        : (activeMenu === 'product-listing' || activeMenu === 'product-registration' || activeMenu === 'data-product-management') ? '产品开发管理'
         : (activeMenu === 'redev-agreement-upload' || activeMenu === 'scene-application') ? '产品再开发管理'
           : (activeMenu === 'product-subscription-supervision' || activeMenu === 'subscription-order-supervision' || activeMenu === 'redev-data-product-supervision' || activeMenu === 'pending-data-resource-catalog' || activeMenu === 'pending-data-resource-auth') ? '授权监管'
           : (activeMenu === 'institution-supervision' || activeMenu === 'business-overview') ? '其他'

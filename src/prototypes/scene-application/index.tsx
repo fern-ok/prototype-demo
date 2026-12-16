@@ -62,7 +62,7 @@ interface ApplicationRecord {
   orgName?: string;
   phone?: string;
   dept?: string;
-  /** 本申请单的数据产品目录（可多选）；复审通过的记录即为「上一批审核通过的产品」，追加申请时锁定不可删除 */
+  /** 本申请单的数据产品目录（可多选） */
   products?: ProductItem[];
 }
 
@@ -175,9 +175,6 @@ const buildAppNo = () => {
   return `CJSQ${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}0001`;
 };
 
-/** 取申请单中「上一批审核通过」的数据产品：追加申请时回显为锁定标签，不可删除 */
-const getApprovedProducts = (r: ApplicationRecord): ProductItem[] => r.products ?? [DEFAULT_APPROVED_PRODUCT];
-
 /** 按当前申请单组装「查看 - 申请信息」展示数据 */
 const getAppDetail = (r: ApplicationRecord) => ({
   appNo: r.appNo,
@@ -249,9 +246,6 @@ const OriginalComponent = () => {
   const [applyDevPlatform, setApplyDevPlatform] = useState('');
   const [platformOpen, setPlatformOpen] = useState(false);
   const [applyProducts, setApplyProducts] = useState<ProductItem[]>([]);
-  /** 追加申请模式：上一批审核通过的数据产品（锁定，不可删除）与来源申请单 */
-  const [applyLockedProducts, setApplyLockedProducts] = useState<ProductItem[]>([]);
-  const [appendBase, setAppendBase] = useState<ApplicationRecord | null>(null);
   const [showProductPicker, setShowProductPicker] = useState(false);
   const [pickerName, setPickerName] = useState('');
   const [pickerType, setPickerType] = useState('');
@@ -287,8 +281,6 @@ const OriginalComponent = () => {
   const paginatedApplied = filteredApplied.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   /* ---- 选择产品弹窗：筛选、分页、勾选 ---- */
-  /** 追加申请时锁定产品 id：弹窗内默认勾选且禁用，不允许通过取消勾选间接删除 */
-  const lockedProductIds = useMemo(() => applyLockedProducts.map(p => p.id), [applyLockedProducts]);
   const pickerFiltered = useMemo(() => PRODUCT_PICKER_ALL.filter(p =>
     (!pickerQueryName || p.name.includes(pickerQueryName)) &&
     (!pickerQueryType || p.type === pickerQueryType)
@@ -325,12 +317,11 @@ const OriginalComponent = () => {
   };
 
   const togglePickerRow = (id: number) => {
-    if (lockedProductIds.includes(id)) return;
     setPickerSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
   };
 
   const togglePickerAll = () => {
-    const ids = pickerRows.filter(p => !lockedProductIds.includes(p.id)).map(p => p.id);
+    const ids = pickerRows.map(p => p.id);
     const allChecked = ids.length > 0 && ids.every(id => pickerSelected.includes(id));
     setPickerSelected(prev => allChecked
       ? prev.filter(id => !ids.includes(id))
@@ -338,13 +329,12 @@ const OriginalComponent = () => {
   };
 
   const confirmProductPicker = () => {
-    setApplyProducts(PRODUCT_PICKER_ALL.filter(p => pickerSelected.includes(p.id) && !lockedProductIds.includes(p.id)));
+    setApplyProducts(PRODUCT_PICKER_ALL.filter(p => pickerSelected.includes(p.id)));
     setShowProductPicker(false);
     setApplyError('');
   };
 
   const removeProduct = (id: number) => {
-    if (lockedProductIds.includes(id)) return;
     setApplyProducts(prev => prev.filter(p => p.id !== id));
   };
 
@@ -379,8 +369,6 @@ const OriginalComponent = () => {
     setApplyDevPlatform('');
     setPlatformOpen(false);
     setApplyProducts([]);
-    setApplyLockedProducts([]);
-    setAppendBase(null);
     setShowProductPicker(false);
     setPickerName('');
     setPickerType('');
@@ -397,8 +385,7 @@ const OriginalComponent = () => {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  /** 已申请场景点「申请」：审核不通过时以该场景重新发起申请；
-   *  复审通过时「在原来的基础上新增」——回显上一批审核通过的数据产品（锁定不可删除），只允许追加新产品 */
+  /** 已申请场景点「申请」：以该场景重新发起一条新的申请单（空白表单，数据产品目录需重新选择，不继承、不锁定上一批产品） */
   const openReapply = (record: ApplicationRecord) => {
     openApply({
       id: 100000 + record.id,
@@ -410,14 +397,6 @@ const OriginalComponent = () => {
       catalog: PRODUCT_CATALOG.name,
       description: record.sceneDesc ?? record.sceneName
     });
-    if (record.auditStatus !== '复审通过') return;
-    setApplyLockedProducts(getApprovedProducts(record));
-    setAppendBase(record);
-    setApplyDevPlatform(record.devPlatform ?? '数据开发中心');
-    setApplyFile(record.applyFile || DEMO_APPLY_FILE);
-    setApplyHandler(record.handler ?? DEMO_HANDLER);
-    setApplyPhone(record.phone ?? DEMO_PHONE);
-    setApplyRemark(record.applyRemark ?? '');
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -441,8 +420,7 @@ const OriginalComponent = () => {
     if (!applyTarget) return;
     let error = '';
     if (!applyDevPlatform) error = '请选择数据开发平台';
-    else if (!applyLockedProducts.length && !applyProducts.length) error = '请选择数据产品目录';
-    else if (appendBase && !applyProducts.length) error = '请在原有基础上新增数据产品';
+    else if (!applyProducts.length) error = '请选择数据产品目录';
     else if (!applyFile) error = '请上传再开发申请书';
     else if (!applyHandler.trim()) error = '请输入法人经办人姓名';
     else if (!applyPhone.trim()) error = '请输入联系电话';
@@ -452,8 +430,6 @@ const OriginalComponent = () => {
       return;
     }
     const now = formatNow();
-    /** 追加申请：新的数据产品目录 = 上一批审核通过（锁定） + 本次新增 */
-    const allProducts = [...applyLockedProducts, ...applyProducts];
     const newRecord: ApplicationRecord = {
       id: Date.now(),
       appNo: buildAppNo(),
@@ -461,7 +437,7 @@ const OriginalComponent = () => {
       authStart: '',
       authEnd: '',
       operator: applyTarget.operator,
-      createTime: appendBase ? appendBase.createTime : applyTarget.createTime,
+      createTime: applyTarget.createTime,
       applyTime: now,
       auditStatus: '待初审',
       authStatus: '',
@@ -469,23 +445,18 @@ const OriginalComponent = () => {
       applyRemark: applyRemark.trim(),
       sceneDesc: applyTarget.description,
       devPlatform: applyDevPlatform,
-      productName: allProducts[0]?.name ?? '',
-      products: allProducts,
+      productName: applyProducts[0]?.name ?? '',
+      products: applyProducts,
       handler: applyHandler.trim(),
       orgName: APPLY_ORG,
       phone: applyPhone.trim(),
       dept: APPLY_ORG
     };
-    if (!appendBase) {
-      setUnappliedRecords(prev => prev.filter(r => r.id !== applyTarget.id));
-    }
+    setUnappliedRecords(prev => prev.filter(r => r.id !== applyTarget.id));
     setAppliedRecords(prev => [newRecord, ...prev]);
     setApplyTarget(null);
     setActiveTab('applied');
     setCurrentPage(1);
-    setNotice(appendBase
-      ? '已在原有申请基础上新增数据产品，新的申请单已提交，可在「已申请场景」中查看审核进度'
-      : '场景申请提交成功，可在「已申请场景」中查看审核进度');
   };
 
   const stopPropagation = (e: ReactMouseEvent<HTMLDivElement>) => e.stopPropagation();
@@ -881,13 +852,8 @@ const OriginalComponent = () => {
             <button className="sa-add-product" onClick={(e) => { e.stopPropagation(); openProductPicker(); }}>
               <Plus size={14} />选择产品
             </button>
-            {(applyLockedProducts.length > 0 || applyProducts.length > 0) && (
+            {applyProducts.length > 0 && (
               <div className="sa-catalog-tags">
-                {applyLockedProducts.map(p => (
-                  <span className="sa-catalog-tag is-locked" key={`locked-${p.id}`} title={`${p.name}（上一批审核通过，不可删除）`}>
-                    <span className="sa-catalog-tag-name">{p.name}</span>
-                  </span>
-                ))}
                 {applyProducts.map(p => (
                   <span className="sa-catalog-tag" key={p.id} title={p.name}>
                     <span className="sa-catalog-tag-name">{p.name}</span>
@@ -897,9 +863,6 @@ const OriginalComponent = () => {
                   </span>
                 ))}
               </div>
-            )}
-            {applyLockedProducts.length > 0 && (
-              <div className="sa-locked-hint">审核通过的数据产品不可删除，如需新增请点击「+ 选择产品」</div>
             )}
           </div>
         </div>
@@ -957,7 +920,7 @@ const OriginalComponent = () => {
   /** 选择产品：叠在申请弹窗之上的独立弹窗（筛选 + 表格 + 分页 + 底部确定） */
   const renderProductPickerModal = () => {
     if (!showProductPicker) return null;
-    const selectableIds = pickerRows.filter(p => !lockedProductIds.includes(p.id)).map(p => p.id);
+    const selectableIds = pickerRows.map(p => p.id);
     const allChecked = selectableIds.length > 0 && selectableIds.every(id => pickerSelected.includes(id));
     return (
       <div className="sa-overlay sa-overlay-picker" onClick={closeProductPicker}>
@@ -998,12 +961,11 @@ const OriginalComponent = () => {
                   {pickerRows.length === 0 ? (
                     <tr><td colSpan={4} className="empty-state sa-empty-state">暂无数据</td></tr>
                   ) : pickerRows.map((p, index) => (
-                    <tr key={p.id} className={lockedProductIds.includes(p.id) ? 'is-locked' : ''}>
+                    <tr key={p.id}>
                       <td className="sa-pk-check">
                         <input
                           type="checkbox"
-                          checked={lockedProductIds.includes(p.id) || pickerSelected.includes(p.id)}
-                          disabled={lockedProductIds.includes(p.id)}
+                          checked={pickerSelected.includes(p.id)}
                           onChange={() => togglePickerRow(p.id)}
                           aria-label={`选择 ${p.name}`}
                         />

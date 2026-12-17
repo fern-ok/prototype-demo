@@ -64,6 +64,8 @@ interface ApplicationRecord {
   dept?: string;
   /** 本申请单的数据产品目录（可多选） */
   products?: ProductItem[];
+  /** 原申请单已复审通过的数据产品 id；再次申请追加后用于区分「已审核通过」与「待审核」 */
+  approvedProductIds?: number[];
 }
 
 const OPERATOR_MAIN = '湖南数据产业集团有限公司';
@@ -121,11 +123,21 @@ const PRODUCT_PICKER_ALL: ProductItem[] = [
 
 /** 查看弹窗「审核信息」页签的演示流程记录 */
 const AUDIT_FLOW = [
-  { no: 1, node: '提交申请', org: '湖南天河国云科技有限公司', handler: '试试', time: '2026-11-12 11:26:48', result: '' },
-  { no: 2, node: '初审', org: '湖南数据产业集团有限公司', handler: '湖南数据产业集团', time: '2026-11-12 11:26:52', result: '初审通过' },
-  { no: 3, node: '复审', org: '湖南省卫生健康委信息中心', handler: '湖南省卫生健康委', time: '2026-11-12 11:27:03', result: '复审通过' },
-  { no: 4, node: '上传授权协议', org: '湖南数据产业集团有限公司', handler: '湖南数据产业集团', time: '2026-11-12 11:27:12', result: '' }
+  { no: 1, node: '提交申请', org: '湖南天河国云科技有限公司', handler: '试试', time: '2026-11-12 11:26:48', result: '', status: '已完成' },
+  { no: 2, node: '初审', org: '湖南数据产业集团有限公司', handler: '湖南数据产业集团', time: '2026-11-12 11:26:52', result: '初审通过', status: '已完成' },
+  { no: 3, node: '复审', org: '湖南省卫生健康委信息中心', handler: '湖南省卫生健康委', time: '2026-11-12 11:27:03', result: '复审通过', status: '已完成' },
+  { no: 4, node: '上传授权协议', org: '湖南数据产业集团有限公司', handler: '湖南数据产业集团', time: '2026-11-12 11:27:12', result: '', status: '已完成' }
 ];
+
+/** 按申请单组装审核流程记录：复审通过后再次申请追加产品的申请单，在原流程后追加新的提交申请与初审节点 */
+const getAuditFlow = (r: ApplicationRecord) => {
+  if (!r.approvedProductIds || r.approvedProductIds.length === 0) return AUDIT_FLOW;
+  return [
+    ...AUDIT_FLOW,
+    { no: 5, node: '提交申请', org: APPLY_ORG, handler: r.handler ?? DEMO_HANDLER, time: r.applyTime, result: '', status: '已完成' },
+    { no: 6, node: '初审', org: r.operator, handler: '湖南数据产业集团', time: '-', result: '-', status: '待审核' }
+  ];
+};
 
 /** 未申请场景：8 条示例数据（按参考界面还原，单页即可展示） */
 const UNAPPLIED_SEED_ALL: SceneRecord[] = [
@@ -145,6 +157,8 @@ const UNAPPLIED_SEED_ALL: SceneRecord[] = [
  *  操作：查看 / 查看+查看存证（复审通过）/ 查看+申请（不通过或复审通过）
  *  复审通过的记录带 products，即「上一批审核通过的数据产品」，追加申请时锁定不可删除 */
 const APPLIED_SEED: ApplicationRecord[] = [
+  /** 示例：复审通过后再次申请追加产品——原已通过的 2 个产品为「审核通过」，本次新增的 1 个产品为「待审核」 */
+  { id: 9, appNo: 'CJSQ202612170000009', sceneName: '复审通过再次申请场景', authStart: '', authEnd: '', operator: OPERATOR_MAIN, createTime: '2026-07-15 10:20:00', applyTime: '2026-12-17 10:30:00', auditStatus: '待初审', authStatus: '', applyFile: DEMO_APPLY_FILE, applyRemark: '在复审通过的场景申请上继续添加基础产品', products: [PRODUCT_PICKER_ALL[0], PRODUCT_PICKER_ALL[2], PRODUCT_PICKER_ALL[1]], approvedProductIds: [PRODUCT_PICKER_ALL[0].id, PRODUCT_PICKER_ALL[2].id] },
   { id: 1, appNo: 'CJSQ202203100000001', sceneName: '湖南省医疗就诊场景再开发', authStart: '', authEnd: '', operator: OPERATOR_MAIN, createTime: '2022-03-10 20:21:11', applyTime: '2022-03-10 20:21:11', auditStatus: '待初审', authStatus: '', applyFile: '再开发申请书.pdf', applyRemark: '就诊数据再开发申请' },
   { id: 2, appNo: 'CJSQ202203100000002', sceneName: '中投国信核保场景再开发', authStart: '', authEnd: '', operator: OPERATOR_SECOND, createTime: '2022-03-10 20:21:11', applyTime: '2022-03-10 20:21:11', auditStatus: '初审不通过', authStatus: '', applyFile: '再开发申请书.pdf', applyRemark: '保险核保风控数据再开发申请' },
   { id: 3, appNo: 'CJSQ202203100000003', sceneName: '东软核保场景再开发', authStart: '', authEnd: '', operator: OPERATOR_SECOND, createTime: '2022-03-10 20:21:11', applyTime: '2022-03-10 20:21:11', auditStatus: '待复审', authStatus: '', applyFile: '再开发申请书.pdf', applyRemark: '保险核保辅助决策再开发申请' },
@@ -175,6 +189,9 @@ const buildAppNo = () => {
   return `CJSQ${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}0001`;
 };
 
+/** 取原申请单已审核通过的数据产品：复审通过后再次申请时回显为锁定标签，不可删除 */
+const getApprovedProducts = (r: ApplicationRecord): ProductItem[] => r.products ?? [DEFAULT_APPROVED_PRODUCT];
+
 /** 按当前申请单组装「查看 - 申请信息」展示数据 */
 const getAppDetail = (r: ApplicationRecord) => ({
   appNo: r.appNo,
@@ -193,6 +210,7 @@ const getAppDetail = (r: ApplicationRecord) => ({
   productProvider: PRODUCT_CATALOG.provider,
   productType: PRODUCT_CATALOG.type,
   products: r.products ?? [DEFAULT_APPROVED_PRODUCT],
+  approvedProductIds: r.approvedProductIds ?? [],
   applyFile: r.applyFile || DEMO_APPLY_FILE,
   agreementFile: r.agreementFile ?? DEMO_AGREEMENT_FILE,
   handler: r.handler ?? DEMO_HANDLER,
@@ -246,6 +264,9 @@ const OriginalComponent = () => {
   const [applyDevPlatform, setApplyDevPlatform] = useState('');
   const [platformOpen, setPlatformOpen] = useState(false);
   const [applyProducts, setApplyProducts] = useState<ProductItem[]>([]);
+  /** 复审通过后再次申请：原申请单已通过的数据产品（锁定，不可删除）与来源申请单 */
+  const [applyLockedProducts, setApplyLockedProducts] = useState<ProductItem[]>([]);
+  const [appendBase, setAppendBase] = useState<ApplicationRecord | null>(null);
   const [showProductPicker, setShowProductPicker] = useState(false);
   const [pickerName, setPickerName] = useState('');
   const [pickerType, setPickerType] = useState('');
@@ -281,6 +302,8 @@ const OriginalComponent = () => {
   const paginatedApplied = filteredApplied.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   /* ---- 选择产品弹窗：筛选、分页、勾选 ---- */
+  /** 复审通过后追加申请时，原已通过产品锁定不可删除 */
+  const lockedProductIds = useMemo(() => applyLockedProducts.map(p => p.id), [applyLockedProducts]);
   const pickerFiltered = useMemo(() => PRODUCT_PICKER_ALL.filter(p =>
     (!pickerQueryName || p.name.includes(pickerQueryName)) &&
     (!pickerQueryType || p.type === pickerQueryType)
@@ -317,11 +340,12 @@ const OriginalComponent = () => {
   };
 
   const togglePickerRow = (id: number) => {
+    if (lockedProductIds.includes(id)) return;
     setPickerSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
   };
 
   const togglePickerAll = () => {
-    const ids = pickerRows.map(p => p.id);
+    const ids = pickerRows.filter(p => !lockedProductIds.includes(p.id)).map(p => p.id);
     const allChecked = ids.length > 0 && ids.every(id => pickerSelected.includes(id));
     setPickerSelected(prev => allChecked
       ? prev.filter(id => !ids.includes(id))
@@ -329,12 +353,13 @@ const OriginalComponent = () => {
   };
 
   const confirmProductPicker = () => {
-    setApplyProducts(PRODUCT_PICKER_ALL.filter(p => pickerSelected.includes(p.id)));
+    setApplyProducts(PRODUCT_PICKER_ALL.filter(p => pickerSelected.includes(p.id) && !lockedProductIds.includes(p.id)));
     setShowProductPicker(false);
     setApplyError('');
   };
 
   const removeProduct = (id: number) => {
+    if (lockedProductIds.includes(id)) return;
     setApplyProducts(prev => prev.filter(p => p.id !== id));
   };
 
@@ -369,6 +394,8 @@ const OriginalComponent = () => {
     setApplyDevPlatform('');
     setPlatformOpen(false);
     setApplyProducts([]);
+    setApplyLockedProducts([]);
+    setAppendBase(null);
     setShowProductPicker(false);
     setPickerName('');
     setPickerType('');
@@ -385,7 +412,9 @@ const OriginalComponent = () => {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  /** 已申请场景点「申请」：以该场景重新发起一条新的申请单（空白表单，数据产品目录需重新选择，不继承、不锁定上一批产品） */
+  /** 已申请场景点「申请」：审核不通过时以该场景重新发起申请；
+   *  复审通过时在原申请单上继续添加——回显原已通过的数据产品（锁定不可删除），只允许追加新产品，
+   *  提交后更新原申请单，不生成新记录 */
   const openReapply = (record: ApplicationRecord) => {
     openApply({
       id: 100000 + record.id,
@@ -397,6 +426,14 @@ const OriginalComponent = () => {
       catalog: PRODUCT_CATALOG.name,
       description: record.sceneDesc ?? record.sceneName
     });
+    if (record.auditStatus !== '复审通过') return;
+    setApplyLockedProducts(getApprovedProducts(record));
+    setAppendBase(record);
+    setApplyDevPlatform(record.devPlatform ?? '数据开发中心');
+    setApplyFile(record.applyFile || DEMO_APPLY_FILE);
+    setApplyHandler(record.handler ?? DEMO_HANDLER);
+    setApplyPhone(record.phone ?? DEMO_PHONE);
+    setApplyRemark(record.applyRemark ?? '');
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -420,7 +457,8 @@ const OriginalComponent = () => {
     if (!applyTarget) return;
     let error = '';
     if (!applyDevPlatform) error = '请选择数据开发平台';
-    else if (!applyProducts.length) error = '请选择数据产品目录';
+    else if (!applyLockedProducts.length && !applyProducts.length) error = '请选择数据产品目录';
+    else if (appendBase && !applyProducts.length) error = '请在原有基础上新增数据产品';
     else if (!applyFile) error = '请上传再开发申请书';
     else if (!applyHandler.trim()) error = '请输入法人经办人姓名';
     else if (!applyPhone.trim()) error = '请输入联系电话';
@@ -430,6 +468,36 @@ const OriginalComponent = () => {
       return;
     }
     const now = formatNow();
+    /** 追加申请：数据产品目录 = 原已通过（锁定） + 本次新增 */
+    const allProducts = [...applyLockedProducts, ...applyProducts];
+
+    // 复审通过后再次申请：直接在原申请单上继续添加，不生成新记录
+    if (appendBase) {
+      const targetId = appendBase.id;
+      setAppliedRecords(prev => prev.map(r => r.id === targetId ? {
+        ...r,
+        auditStatus: '待初审',
+        authStatus: '',
+        applyTime: now,
+        applyFile,
+        applyRemark: applyRemark.trim(),
+        devPlatform: applyDevPlatform,
+        productName: allProducts[0]?.name ?? '',
+        products: allProducts,
+        approvedProductIds: applyLockedProducts.map(p => p.id),
+        handler: applyHandler.trim(),
+        orgName: APPLY_ORG,
+        phone: applyPhone.trim(),
+        dept: APPLY_ORG
+      } : r));
+      setApplyTarget(null);
+      setAppendBase(null);
+      setApplyLockedProducts([]);
+      setActiveTab('applied');
+      setCurrentPage(1);
+      return;
+    }
+
     const newRecord: ApplicationRecord = {
       id: Date.now(),
       appNo: buildAppNo(),
@@ -445,8 +513,8 @@ const OriginalComponent = () => {
       applyRemark: applyRemark.trim(),
       sceneDesc: applyTarget.description,
       devPlatform: applyDevPlatform,
-      productName: applyProducts[0]?.name ?? '',
-      products: applyProducts,
+      productName: allProducts[0]?.name ?? '',
+      products: allProducts,
       handler: applyHandler.trim(),
       orgName: APPLY_ORG,
       phone: applyPhone.trim(),
@@ -697,6 +765,8 @@ const OriginalComponent = () => {
     const r = appViewTarget;
     if (!r) return null;
     const d = getAppDetail(r);
+    /** 再次申请追加过产品的申请单：产品目录中既有原已审核通过的产品，也有本次待审核的产品 */
+    const hasPendingProducts = d.approvedProductIds.length > 0 && d.products.some(p => !d.approvedProductIds.includes(p.id));
     const toolbar = (
       <div className="sa-view-toolbar">
         <div className="sa-view-tabs">
@@ -710,7 +780,7 @@ const OriginalComponent = () => {
       <>
         <div className="sa-detail-grid sa-detail-head">
           <div className="sa-d-label">申请单号</div><div className="sa-d-value">{d.appNo}</div>
-          <div className="sa-d-label">审核状态</div><div className="sa-d-value"><span className="sa-detail-green">{d.auditStatus}</span></div>
+          <div className="sa-d-label">审核状态</div><div className="sa-d-value">{renderAuditTag(d.auditStatus)}</div>
         </div>
 
         {renderSectionTitle('基本信息')}
@@ -732,17 +802,30 @@ const OriginalComponent = () => {
           <div className="sa-d-value sa-d-span3 sa-d-nested">
             <table className="sa-inner-table">
               <thead>
-                <tr><th>产品名称</th><th>数据产品标识编码</th><th>产品提供方</th><th>产品类型</th></tr>
+                <tr>
+                  <th>产品名称</th><th>数据产品标识编码</th><th>产品提供方</th><th>产品类型</th>
+                  {hasPendingProducts && <th>审核状态</th>}
+                </tr>
               </thead>
               <tbody>
-                {d.products.map(p => (
-                  <tr key={p.id}>
-                    <td>{p.name}</td>
-                    <td>{p.code}</td>
-                    <td>{p.provider}</td>
-                    <td>{p.type}</td>
-                  </tr>
-                ))}
+                {d.products.map(p => {
+                  const isApproved = d.approvedProductIds.includes(p.id);
+                  return (
+                    <tr key={p.id}>
+                      <td>{p.name}</td>
+                      <td>{p.code}</td>
+                      <td>{p.provider}</td>
+                      <td>{p.type}</td>
+                      {hasPendingProducts && (
+                        <td>
+                          <span className={'sa-tag ' + (isApproved ? 'sa-tag-green' : 'sa-tag-blue')}>
+                            {isApproved ? '审核通过' : '待初审'}
+                          </span>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -775,11 +858,11 @@ const OriginalComponent = () => {
             </tr>
           </thead>
           <tbody>
-            {AUDIT_FLOW.map(row => (
+            {getAuditFlow(r).map(row => (
               <tr key={row.no}>
                 <td>{row.no}</td>
                 <td>{row.node}</td>
-                <td><span className="sa-detail-green">已完成</span></td>
+                <td>{row.status === '待审核' ? <span className="sa-tag sa-tag-blue">{row.status}</span> : <span className="sa-detail-green">{row.status}</span>}</td>
                 <td title={row.org}>{row.org}</td>
                 <td title={row.handler}>{row.handler}</td>
                 <td title={row.time}>{row.time}</td>
@@ -823,27 +906,32 @@ const OriginalComponent = () => {
         <div className="sa-apply-row">
           <div className="sa-apply-label"><span className="sa-required">*</span> 数据开发平台</div>
           <div className="sa-apply-control">
-            <div className="sa-dropdown">
-              <button
-                type="button"
-                className={'sa-dropdown-trigger' + (platformOpen ? ' is-focus' : '')}
-                onClick={(e) => { e.stopPropagation(); setPlatformOpen(!platformOpen); }}
-              >
-                <span className={applyDevPlatform ? '' : 'sa-dropdown-placeholder'}>{applyDevPlatform || '请选择'}</span>
-                <ChevronDown size={14} />
-              </button>
-              {platformOpen && (
-                <div className="sa-dropdown-menu">
-                  {DEV_PLATFORM_OPTIONS.map(opt => (
-                    <div
-                      key={opt}
-                      className={'sa-dropdown-option' + (applyDevPlatform === opt ? ' is-active' : '')}
-                      onClick={(e) => { e.stopPropagation(); setApplyDevPlatform(opt); setPlatformOpen(false); setApplyError(''); }}
-                    >{opt}</div>
-                  ))}
-                </div>
-              )}
-            </div>
+            {appendBase ? (
+              /* 复审通过后再次申请：数据开发平台带出原值，不允许修改 */
+              <input className="sa-readonly-input" readOnly value={applyDevPlatform} />
+            ) : (
+              <div className="sa-dropdown">
+                <button
+                  type="button"
+                  className={'sa-dropdown-trigger' + (platformOpen ? ' is-focus' : '')}
+                  onClick={(e) => { e.stopPropagation(); setPlatformOpen(!platformOpen); }}
+                >
+                  <span className={applyDevPlatform ? '' : 'sa-dropdown-placeholder'}>{applyDevPlatform || '请选择'}</span>
+                  <ChevronDown size={14} />
+                </button>
+                {platformOpen && (
+                  <div className="sa-dropdown-menu">
+                    {DEV_PLATFORM_OPTIONS.map(opt => (
+                      <div
+                        key={opt}
+                        className={'sa-dropdown-option' + (applyDevPlatform === opt ? ' is-active' : '')}
+                        onClick={(e) => { e.stopPropagation(); setApplyDevPlatform(opt); setPlatformOpen(false); setApplyError(''); }}
+                      >{opt}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
         <div className="sa-apply-row">
@@ -852,8 +940,13 @@ const OriginalComponent = () => {
             <button className="sa-add-product" onClick={(e) => { e.stopPropagation(); openProductPicker(); }}>
               <Plus size={14} />选择产品
             </button>
-            {applyProducts.length > 0 && (
+            {(applyLockedProducts.length > 0 || applyProducts.length > 0) && (
               <div className="sa-catalog-tags">
+                {applyLockedProducts.map(p => (
+                  <span className="sa-catalog-tag is-locked" key={`locked-${p.id}`} title={`${p.name}（原申请单已通过，不可删除）`}>
+                    <span className="sa-catalog-tag-name">{p.name}</span>
+                  </span>
+                ))}
                 {applyProducts.map(p => (
                   <span className="sa-catalog-tag" key={p.id} title={p.name}>
                     <span className="sa-catalog-tag-name">{p.name}</span>
@@ -920,7 +1013,7 @@ const OriginalComponent = () => {
   /** 选择产品：叠在申请弹窗之上的独立弹窗（筛选 + 表格 + 分页 + 底部确定） */
   const renderProductPickerModal = () => {
     if (!showProductPicker) return null;
-    const selectableIds = pickerRows.map(p => p.id);
+    const selectableIds = pickerRows.filter(p => !lockedProductIds.includes(p.id)).map(p => p.id);
     const allChecked = selectableIds.length > 0 && selectableIds.every(id => pickerSelected.includes(id));
     return (
       <div className="sa-overlay sa-overlay-picker" onClick={closeProductPicker}>
@@ -961,11 +1054,12 @@ const OriginalComponent = () => {
                   {pickerRows.length === 0 ? (
                     <tr><td colSpan={4} className="empty-state sa-empty-state">暂无数据</td></tr>
                   ) : pickerRows.map((p, index) => (
-                    <tr key={p.id}>
+                    <tr key={p.id} className={lockedProductIds.includes(p.id) ? 'is-locked' : ''}>
                       <td className="sa-pk-check">
                         <input
                           type="checkbox"
-                          checked={pickerSelected.includes(p.id)}
+                          checked={lockedProductIds.includes(p.id) || pickerSelected.includes(p.id)}
+                          disabled={lockedProductIds.includes(p.id)}
                           onChange={() => togglePickerRow(p.id)}
                           aria-label={`选择 ${p.name}`}
                         />

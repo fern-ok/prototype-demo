@@ -48,7 +48,7 @@ interface AuthHistoryEntry {
 
 /** 待处理 6 条按关联运营协议状态命名（正常 / 已到期），便于演示点击上传时的到期拦截；已处理 3 条分别演示续期三种状态：生效中（预置 v1 历史）、即将到期、已到期 */
 const seedData: AgreementRecord[] = [
-  { id: 1, appNo: 'CJSQ202609300000003', sceneName: '运营协议正常场景01', legalHandler: '试试', orgName: '湖南天河国云科技有限公司', applyTime: '2026-09-03 18:43:47', catalog: '湖南省医疗就诊基础产品811', status: 'pending', evidenceTime: '2026-09-03 18:45:12' },
+  { id: 1, appNo: 'CJSQ202609300000003', sceneName: '运营协议正常场景01', legalHandler: '试试', orgName: '湖南天河国云科技有限公司', applyTime: '2026-09-03 18:43:47', catalog: '湖南省医疗就诊基础产品811', status: 'pending', evidenceTime: '2026-09-03 18:45:12', startDate: '2027-01-01', endDate: '2028-12-31', agreementFile: '湖南省医疗就诊再开发协议.pdf' },
   { id: 2, appNo: 'CJSQ202607130000002', sceneName: '运营协议已到期场景02', legalHandler: '张三', orgName: '湖南天河国云科技有限公司', applyTime: '2026-07-13 09:08:34', catalog: '湖南省交通出行基础产品204', status: 'pending', evidenceTime: '2026-07-13 09:10:05' },
   { id: 3, appNo: 'CJSQ202606040000009', sceneName: '运营协议正常场景02', legalHandler: '实测', orgName: '湖南天河国云科技有限公司', applyTime: '2026-06-04 18:21:49', catalog: '湖南省医疗就诊基础产品811', status: 'pending', evidenceTime: '2026-06-04 18:23:16' },
   { id: 4, appNo: 'CJSQ202607100000003', sceneName: '运营协议已到期场景01', legalHandler: '张三', orgName: '湖南天河国云科技有限公司', applyTime: '2026-07-10 17:18:57', catalog: '湖南省科技创新基础产品107', status: 'pending', evidenceTime: '2026-07-10 17:20:31' },
@@ -272,9 +272,10 @@ const OriginalComponent = () => {
     }
     setMessage(null);
     setUploadTarget(record);
-    setStartDate('');
-    setEndDate('');
-    setFileName('');
+    // 复审通过后再次申请的场景申请：带出原协议授权时间与协议文件，允许修改或重新上传
+    setStartDate(record.startDate || '');
+    setEndDate(record.endDate || '');
+    setFileName(record.agreementFile || '');
     setFormError('');
     if (fileInputRef.current) fileInputRef.current.value = '';
   };

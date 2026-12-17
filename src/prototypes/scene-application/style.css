@@ -491,7 +491,8 @@
   gap: 0 24px;
 }
 .sa-page .sa-apply-two .sa-apply-row { grid-template-columns: 26% minmax(0, 1fr); }
-.sa-page .sa-apply-row-full { grid-template-columns: 16% minmax(0, 1fr); }
+/* 与上方两列布局中“联系电话”等标签的右边缘对齐（26% × 半栏宽度） */
+.sa-page .sa-apply-row-full { grid-template-columns: calc((100% - 24px) * 0.13) minmax(0, 1fr); }
 .sa-page .sa-textarea {
   width: 100%;
   min-height: 84px;
@@ -506,7 +507,7 @@
 }
 .sa-page .sa-textarea:focus { border-color: #3d8bff; }
 .sa-page .sa-apply-error {
-  margin: 4px 0 0 calc(16% + 12px);
+  margin: 4px 0 0 calc((100% - 24px) * 0.13 + 12px);
   padding: 6px 10px;
   border: 1px solid #ffd8d3;
   border-radius: 3px;

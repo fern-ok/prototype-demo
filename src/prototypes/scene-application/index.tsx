@@ -761,6 +761,25 @@ const OriginalComponent = () => {
   };
 
   /** 已申请场景 - 查看：申请信息 / 审核信息 双页签 + 查看存证按钮 */
+  /** 数据产品目录表格（4 列，不带审核状态列） */
+  const renderProductTable = (products: ProductItem[]) => (
+    <table className="sa-inner-table">
+      <thead>
+        <tr><th>产品名称</th><th>数据产品标识编码</th><th>产品提供方</th><th>产品类型</th></tr>
+      </thead>
+      <tbody>
+        {products.map(p => (
+          <tr key={p.id}>
+            <td>{p.name}</td>
+            <td>{p.code}</td>
+            <td>{p.provider}</td>
+            <td>{p.type}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+
   const renderAppViewModal = () => {
     const r = appViewTarget;
     if (!r) return null;
@@ -798,37 +817,25 @@ const OriginalComponent = () => {
         {renderSectionTitle('产品信息')}
         <div className="sa-detail-grid">
           <div className="sa-d-label">数据开发平台</div><div className="sa-d-value sa-d-span3">{d.devPlatform}</div>
-          <div className="sa-d-label">数据产品目录</div>
-          <div className="sa-d-value sa-d-span3 sa-d-nested">
-            <table className="sa-inner-table">
-              <thead>
-                <tr>
-                  <th>产品名称</th><th>数据产品标识编码</th><th>产品提供方</th><th>产品类型</th>
-                  {hasPendingProducts && <th>审核状态</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {d.products.map(p => {
-                  const isApproved = d.approvedProductIds.includes(p.id);
-                  return (
-                    <tr key={p.id}>
-                      <td>{p.name}</td>
-                      <td>{p.code}</td>
-                      <td>{p.provider}</td>
-                      <td>{p.type}</td>
-                      {hasPendingProducts && (
-                        <td>
-                          <span className={'sa-tag ' + (isApproved ? 'sa-tag-green' : 'sa-tag-blue')}>
-                            {isApproved ? '审核通过' : '待初审'}
-                          </span>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          {hasPendingProducts ? (
+            <>
+              <div className="sa-d-label sa-d-label-top">复审通过的数据产品目录</div>
+              <div className="sa-d-value sa-d-span3 sa-d-nested">
+                {renderProductTable(d.products.filter(p => d.approvedProductIds.includes(p.id)))}
+              </div>
+              <div className="sa-d-label sa-d-label-top">待初审/待复审的数据产品目录</div>
+              <div className="sa-d-value sa-d-span3 sa-d-nested">
+                {renderProductTable(d.products.filter(p => !d.approvedProductIds.includes(p.id)))}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="sa-d-label">数据产品目录</div>
+              <div className="sa-d-value sa-d-span3 sa-d-nested">
+                {renderProductTable(d.products)}
+              </div>
+            </>
+          )}
         </div>
 
         {renderSectionTitle('再开发申请信息')}

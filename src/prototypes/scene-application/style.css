@@ -234,6 +234,8 @@
 .sa-page .sa-d-value { background: #fff; color: #303133; word-break: break-all; }
 .sa-page .sa-d-span3 { grid-column: span 3; }
 .sa-page .sa-d-nested { display: block; padding: 0; }
+/* 表格高度较大时，左侧分组标签顶部对齐 */
+.sa-page .sa-d-label-top { align-items: flex-start; padding-top: 18px; }
 .sa-page .sa-detail-head { margin-bottom: 4px; }
 .sa-page .sa-detail-green {
   display: inline-block;

@@ -19,6 +19,7 @@ import unknownVersion from './versions/未确定版本.md?raw';
 import v20261230 from './versions/20261230.md?raw';
 import changeFlowImg from './images/变更撤销.svg';
 import productChangeFlowImg from './images/数据产品变更流程.png';
+import sceneReapplyFlowImg from './images/复审通过场景重新发起申请.png';
 import userPushFlowImg from './images/2180-用户信息推送流程.png';
 import shengImg from './images/省本级备案.png';
 import dishiImg from './images/地市区县备案.png';
@@ -110,6 +111,19 @@ const flowCategories: FlowCategory[] = [
         name: '数据产品变更流程',
         summary: '产品编目变更 → 判断上架状态 → 允许变更基本信息 → 同步变更后的产品信息。',
         src: productChangeFlowImg,
+      },
+    ],
+  },
+  {
+    key: 'scene-reapply',
+    title: '场景申请流程',
+    description: '复审通过的场景申请可重新发起申请，添加基础产品后走场景产品变更审核，并同步产品到开发平台。',
+    flows: [
+      {
+        key: 'scene-reapply-overview',
+        name: '复审通过场景重新发起申请',
+        summary: '复审通过 → 重新发起申请添加基础产品 → 场景产品变更初审/复审 → 同步产品到开发平台。',
+        src: sceneReapplyFlowImg,
       },
     ],
   },

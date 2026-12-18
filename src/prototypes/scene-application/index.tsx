@@ -129,13 +129,14 @@ const AUDIT_FLOW = [
   { no: 4, node: '上传授权协议', org: '湖南数据产业集团有限公司', handler: '湖南数据产业集团', time: '2026-11-12 11:27:12', result: '', status: '已完成' }
 ];
 
-/** 按申请单组装审核流程记录：复审通过后再次申请追加产品的申请单，在原流程后追加新的提交申请与初审节点 */
+/** 按申请单组装审核流程记录：复审通过后再次申请追加产品的申请单，在原流程后仅追加本次的提交申请、初审、复审节点（不再走再开发协议上传） */
 const getAuditFlow = (r: ApplicationRecord) => {
   if (!r.approvedProductIds || r.approvedProductIds.length === 0) return AUDIT_FLOW;
   return [
     ...AUDIT_FLOW,
     { no: 5, node: '提交申请', org: APPLY_ORG, handler: r.handler ?? DEMO_HANDLER, time: r.applyTime, result: '', status: '已完成' },
-    { no: 6, node: '初审', org: r.operator, handler: '湖南数据产业集团', time: '-', result: '-', status: '待审核' }
+    { no: 6, node: '初审', org: r.operator, handler: '湖南数据产业集团', time: '-', result: '-', status: '待审核' },
+    { no: 7, node: '复审', org: '湖南省卫生健康委信息中心', handler: '湖南省卫生健康委', time: '-', result: '-', status: '待审核' }
   ];
 };
 
@@ -971,14 +972,21 @@ const OriginalComponent = () => {
         <div className="sa-apply-row">
           <div className="sa-apply-label"><span className="sa-required">*</span> 再开发申请书</div>
           <div className="sa-apply-control">
-            <input ref={fileInputRef} className="sa-file-input" type="file" accept=".pdf" onChange={handleFileChange} />
-            <div className="sa-upload-actions">
-              <button className="btn btn-primary btn-sm" onClick={() => fileInputRef.current?.click()}><Upload size={14} />文件上传</button>
-              <button className="btn btn-sm sa-btn-template" onClick={() => setTemplateHint('模板已开始下载')}><Download size={14} />下载模板</button>
-              {applyFile && <span className="sa-file-name" title={applyFile}>{applyFile}</span>}
-            </div>
-            <div className="sa-apply-hint">支持格式: .pdf 单个文件不能超过15MB</div>
-            {templateHint && <div className="sa-template-hint">{templateHint}</div>}
+            {appendBase ? (
+              /* 复审通过后再次申请：再开发申请书带出原文件名，不允许变更 */
+              <input className="sa-readonly-input" readOnly value={applyFile || '-'} />
+            ) : (
+              <>
+                <input ref={fileInputRef} className="sa-file-input" type="file" accept=".pdf" onChange={handleFileChange} />
+                <div className="sa-upload-actions">
+                  <button className="btn btn-primary btn-sm" onClick={() => fileInputRef.current?.click()}><Upload size={14} />文件上传</button>
+                  <button className="btn btn-sm sa-btn-template" onClick={() => setTemplateHint('模板已开始下载')}><Download size={14} />下载模板</button>
+                  {applyFile && <span className="sa-file-name" title={applyFile}>{applyFile}</span>}
+                </div>
+                <div className="sa-apply-hint">支持格式: .pdf 单个文件不能超过15MB</div>
+                {templateHint && <div className="sa-template-hint">{templateHint}</div>}
+              </>
+            )}
           </div>
         </div>
 

@@ -183,6 +183,13 @@ const makeHistory = (time: string, action = '创建流程模型'): HistoryItem[]
 
 const makeModelKey = () => `process_${Math.random().toString(36).slice(2, 12)}`;
 
+/** 保存时间戳：yyyy-MM-dd HH:mm:ss */
+const formatSaveNow = () => {
+  const now = new Date();
+  const pad = (v: number) => String(v).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+};
+
 const seedModel = (
   id: number,
   key: string,
@@ -514,6 +521,42 @@ const OriginalComponent = () => {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  // 读取流程设计器保存结果：保存为新版本则新增版本，替换当前版本则直接覆盖当前版本
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('process-designer-save');
+      if (!raw) return;
+      sessionStorage.removeItem('process-designer-save');
+      const pending = JSON.parse(raw) as { modelId?: string; modelName?: string; mode?: 'new' | 'replace'; time?: string };
+      if (!pending?.mode) return;
+      const time = pending.time || formatSaveNow();
+      const target = models.find(item => String(item.id) === String(pending.modelId ?? '') || (pending.modelName && item.name === pending.modelName));
+      if (!target) return;
+      if (pending.mode === 'new') {
+        const nextVersion = Math.max(target.version, ...target.versions.map(v => v.version)) + 1;
+        setModels(items => items.map(item => item.id !== target.id ? item : {
+          ...item,
+          version: nextVersion,
+          updatedAt: time,
+          versions: [...item.versions, { version: nextVersion, key: item.key, name: item.name, category: item.category, description: item.description, action: '流程设计保存', updatedAt: time }],
+          history: [{ version: nextVersion, action: '流程设计保存', operator: '系统管理员', time }, ...item.history],
+        }));
+        setToast(`已保存为新版本 V${nextVersion}`);
+      } else {
+        setModels(items => items.map(item => item.id !== target.id ? item : {
+          ...item,
+          updatedAt: time,
+          versions: item.versions.map(v => v.version === item.version ? { ...v, key: item.key, name: item.name, category: item.category, description: item.description, action: '替换当前版本', updatedAt: time } : v),
+          history: [{ version: item.version, action: '替换当前版本', operator: '系统管理员', time }, ...item.history],
+        }));
+        setToast('已替换当前版本');
+      }
+    } catch {
+      // 忽略读取保存结果失败
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // 分类搜索：命中项 + 其所有祖先，保证层级路径完整
   const visibleCategoryIds = useMemo<Set<number> | null>(() => {
     const kw = categoryKeyword.trim();
@@ -658,7 +701,7 @@ const OriginalComponent = () => {
     const category = modelForm.category.trim();
     const description = modelForm.description.trim();
     if (!name) { setFormError('请输入流程名称'); return; }
-    if (!category) { setFormError('请选择流程分类'); return; }
+    if (!category) { setFormError('请选择所属分类'); return; }
     if (models.some((item) => item.name === name && item.id !== editId)) {
       setFormError('流程名称已存在');
       return;
@@ -1186,7 +1229,7 @@ const OriginalComponent = () => {
             />
           </label>
           <label className="pm-form-row">
-            <span className="pm-form-label"><em>*</em>流程分类</span>
+            <span className="pm-form-label"><em>*</em>所属分类</span>
             <select
               value={modelForm.category}
               onChange={(event) => { setModelForm({ ...modelForm, category: event.target.value }); setFormError(''); }}

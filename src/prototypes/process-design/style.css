@@ -278,10 +278,7 @@
   cursor: pointer;
 }
 .pd-align-bar button:hover { background: #eef3fa; color: #1a73e8; }
-/* 套索多选选中态：蓝色描边 */
-.pd-node.selected .pd-circle,
-.pd-node.selected .pd-gateway,
-.pd-node.selected .pd-task { border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.18); }
+/* 套索多选选中态：由节点外框蓝色虚线表示（见 .pd-node-select-box） */
 .pd-sim-canvas .pd-canvas.simulating {
   /* 流程模拟开关打开后，外边框由灰色变为绿色 */
   border-color: #34c759;
@@ -343,8 +340,17 @@
   white-space: nowrap;
   box-shadow: 0 2px 6px rgba(52, 199, 89, 0.35);
 }
-.pd-node.selected .pd-task,
-.pd-node.selected .pd-circle { outline: 2px solid #1a73e8; outline-offset: 2px; }
+/* 节点选中态：蓝色虚线框（与连线选中态一致） */
+.pd-node-select-box {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  z-index: 2;
+  border: 1.5px dashed #1a8cff;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.pd-node-select-box-task { border-radius: 10px; }
 /* 模拟已执行节点：保持黑灰色调，仅用浅灰底与加粗描边区分进度 */
 .pd-node.sim-done .pd-task,
 .pd-node.sim-done .pd-circle { border-color: #1a2943; border-width: 2px; }
@@ -358,7 +364,6 @@
   display: block;
   box-shadow: 0 1px 2px rgba(0,0,0,0.08);
 }
-.pd-node.selected .pd-gateway { outline: 2px solid #1a73e8; outline-offset: 2px; }
 
 /* 结束节点：加粗深色圆 */
 .pd-circle-end { border-width: 2.5px; border-color: #1a2943; }
@@ -766,6 +771,47 @@
   box-shadow: 0 12px 40px rgba(15, 23, 42, 0.18);
   display: flex;
   flex-direction: column;
+}
+
+/* 保存版本确认弹窗 */
+.pd-confirm-modal {
+  width: 480px;
+  max-width: calc(100vw - 48px);
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.18);
+  display: flex;
+  flex-direction: column;
+}
+.pd-confirm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid #eef1f6;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1a2943;
+}
+.pd-confirm-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 20px 20px 8px;
+  color: #4b5563;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.pd-confirm-icon {
+  flex: none;
+  margin-top: 2px;
+  color: #f59e0b;
+}
+.pd-confirm-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px 18px;
 }
 .pd-modal-head {
   display: flex;

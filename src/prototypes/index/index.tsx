@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ChevronDown, ChevronUp, Crosshair, ExternalLink, Image as ImageIcon, LayoutDashboard, LayoutGrid, List, Loader2, Maximize2, Monitor, RotateCcw, Search, Shield, X, ZoomIn, ZoomOut } from 'lucide-react';
+import v20270128 from './versions/20270128.md?raw';
 import v20260824 from './versions/20260824.md?raw';
 import v20260904 from './versions/20260904.md?raw';
 import v20260924 from './versions/20260924.md?raw';
@@ -19,7 +20,7 @@ import unknownVersion from './versions/未确定版本.md?raw';
 import v20261230 from './versions/20261230.md?raw';
 import changeFlowImg from './images/变更撤销.svg';
 import productChangeFlowImg from './images/数据产品变更流程.png';
-import sceneReapplyFlowImg from './images/复审通过场景重新发起申请.png';
+import sceneReapplyFlowImg from './images/场景申请流程.png';
 import userPushFlowImg from './images/2180-用户信息推送流程.png';
 import shengImg from './images/省本级备案.png';
 import dishiImg from './images/地市区县备案.png';
@@ -27,6 +28,11 @@ import PasswordGuard from '../../common/PasswordGuard';
 import './style.css';
 
 const versions = [
+  {
+    version: '20270128',
+    title: '',
+    content: v20270128,
+  },
   {
     version: '20261230',
     title: '',
@@ -117,12 +123,12 @@ const flowCategories: FlowCategory[] = [
   {
     key: 'scene-reapply',
     title: '场景申请流程',
-    description: '复审通过的场景申请可重新发起申请，添加基础产品后走场景产品变更审核，并同步产品到开发平台。',
+    description: '覆盖场景申请全流程：场景发布、场景申请与初审复审、上传授权协议、同步产品到开发平台，以及复审通过后的场景产品变更。',
     flows: [
       {
         key: 'scene-reapply-overview',
-        name: '复审通过场景重新发起申请',
-        summary: '复审通过 → 重新发起申请添加基础产品 → 场景产品变更初审/复审 → 同步产品到开发平台。',
+        name: '场景申请流程',
+        summary: '场景发布 → 场景申请 → 场景申请初审 → 场景申请复审 → 上传授权协议 → 场景申请通过 → 同步产品到开发平台；复审通过后支持场景产品变更（添加基础产品 → 初审 → 复审 → 上传授权协议 → 同步产品到开发平台）。',
         src: sceneReapplyFlowImg,
       },
     ],

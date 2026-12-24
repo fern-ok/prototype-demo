@@ -38,7 +38,7 @@ const DEFAULT_NOTIFICATION_TEMPLATES: NotificationTemplate[] = messageTemplateTa
  * 侧边栏菜单数据（公共数据资源授权运营管理平台）
  * 一级链接 + 分组菜单统一数据化，便于菜单搜索过滤与高亮
  * ========================================================== */
-type NavLeaf = { key: string; label: string; kind?: 'link' | 'action'; roles?: string[] };
+type NavLeaf = { key: string; label: string; kind?: 'link' | 'action' | 'placeholder'; roles?: string[] };
 type NavEntry =
   | { type: 'link'; key: string; label: string; icon: LucideIcon; href: string; external?: boolean; standalone?: boolean }
   | { type: 'group'; key: string; label: string; icon: LucideIcon; items: NavLeaf[] }
@@ -77,9 +77,13 @@ const SIDEBAR_MENU: NavEntry[] = [
     label: '产品开发管理',
     icon: Layers,
     items: [
+      // 占位菜单：仅展示入口，后续对接外部系统后改为直接跳转
+      { key: 'trusted-data-space', label: '可信数据空间', kind: 'placeholder' },
+      { key: 'data-development-center', label: '数据开发中心', kind: 'placeholder' },
       { key: 'data-product-management', label: '数据产品管理' },
       { key: 'product-registration', label: '产品登记' },
-      { key: 'product-listing', label: '产品上下架', roles: ['运营机构', '其他经营主体'] }
+      { key: 'product-listing', label: '产品上下架', roles: ['运营机构', '其他经营主体'] },
+
     ]
   },
   {
@@ -627,6 +631,10 @@ const Layout = ({ children, activeMenu, breadcrumb, role, onRoleChange, onAuthRe
                         .filter(it => it.kind !== 'action' || (onAuthRecordClick && !remoteModule))
                         .map(it => it.kind === 'action' ? (
                           <div key={it.key} className="nav-item nav-item-clickable" onClick={onAuthRecordClick}>
+                            <span className="nav-text">{renderNavText(it.label)}</span>
+                          </div>
+                        ) : it.kind === 'placeholder' ? (
+                          <div key={it.key} className="nav-item" title={it.label}>
                             <span className="nav-text">{renderNavText(it.label)}</span>
                           </div>
                         ) : (

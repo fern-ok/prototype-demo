@@ -12,15 +12,20 @@ interface PortalLayoutProps {
   className?: string;
 }
 
-const navItems: Array<{ key: PortalNavKey; label: string; href: string }> = [
+/** 是否隐藏门户顶部导航的「城市专区」入口（仅隐藏入口，城市专区页面本身保留） */
+const HIDE_CITY_ZONE_NAV = true;
+
+const allNavItems: Array<{ key: PortalNavKey; label: string; href: string }> = [
   { key: 'home', label: '首页', href: '/prototypes/authorized-operation-portal.html' },
   { key: 'resource', label: '数据资源', href: '#' },
   { key: 'product', label: '数据产品', href: '/prototypes/authorized-operation-portal-products.html' },
   { key: 'demand', label: '发布需求', href: '/prototypes/publish-demand.html' },
   { key: 'news', label: '新闻公告', href: '#' },
-  { key: 'help', label: '帮助中心', href: '#' },
+  { key: 'help', label: '帮助中心', href: '/prototypes/help-center.html' },
   { key: 'city', label: '城市专区', href: '/prototypes/city-zone.html' },
 ];
+
+const navItems = allNavItems.filter(item => !(HIDE_CITY_ZONE_NAV && item.key === 'city'));
 
 const PortalLayout = ({ children, activeNav = 'none', specContent, changeLogContent, className }: PortalLayoutProps) => {
   const [modal, setModal] = useState<'spec' | 'change' | null>(null);

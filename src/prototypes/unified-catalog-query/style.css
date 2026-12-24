@@ -149,11 +149,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 表格列宽 - 序号/资源名称/资源持有方/目录来源/更新时间/操作 */
-.ucq-table { min-width: 1080px; table-layout: fixed; }
+/* 表格列宽 - 序号/所属地域/资源名称/资源持有方/目录来源/更新时间/操作 */
+.ucq-table { min-width: 1180px; table-layout: fixed; }
 .ucq-col-index { width: 68px; }
-.ucq-col-name { width: 280px; }
-.ucq-col-provider { width: 260px; }
+.ucq-col-region { width: 120px; }
+.ucq-col-name { width: 250px; }
+.ucq-col-provider { width: 230px; }
 .ucq-col-source { width: 140px; }
 .ucq-col-time { width: 170px; }
 .ucq-col-action { width: 100px; }

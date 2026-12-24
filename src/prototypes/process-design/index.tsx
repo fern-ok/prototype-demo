@@ -11,7 +11,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical,
-  AlignLeft, AlignStartHorizontal, AlignStartVertical, ArrowLeft,
+  AlignLeft, AlignStartHorizontal, AlignStartVertical, AlertTriangle, ArrowLeft,
   Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Cloud, Crosshair, Dices, FolderOpen, Gauge, Hand, Info,
   Lasso, Maximize, MinusCircle,
   MoveUpRight, Pause, Pin, Play, Plus, Redo2, RotateCcw, Save, ScrollText, SkipForward, SquareStop, Trash2, Undo2, User, X,
@@ -48,6 +48,13 @@ const STEPS: { key: Step; label: string }[] = [
   { key: 'design', label: '设计流程' },
   { key: 'simulate', label: '完成' },
 ];
+
+/** 保存时间戳：yyyy-MM-dd HH:mm:ss */
+const formatSaveTime = () => {
+  const now = new Date();
+  const pad = (v: number) => String(v).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+};
 
 /** 流转圆点经过节点时是否高亮该节点：按需求关闭，经过节点保持原样（改为 true 可恢复 sim-done 高亮） */
 const HIGHLIGHT_PASSED_NODE = false;
@@ -196,6 +203,7 @@ const OriginalComponent = () => {
   const [activeNodeId, setActiveNodeId] = useState('n2');
   /** 当前选中的连接线：非空时右侧「节点配置」页签显示连接线配置（基本配置 + 流转条件） */
   const [activeEdgeId, setActiveEdgeId] = useState<string | null>(null);
+  const [hoverEdgeId, setHoverEdgeId] = useState<string | null>(null);
   const [propTab, setPropTab] = useState<'node' | 'flow'>('node');
   const [simulating, setSimulating] = useState(false);
   /** 流程模拟开关：关闭时画布无绿边、无模拟控制按钮 */
@@ -214,6 +222,7 @@ const OriginalComponent = () => {
   const [toast, setToast] = useState<string>('');
   const [personnelRows, setPersonnelRows] = useState<PersonnelRow[]>([{ type: '部门', value: '湖南省数据产业集团有限公司' }]);
   const [personnelModal, setPersonnelModal] = useState(false);
+  const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
   const [draftRows, setDraftRows] = useState<PersonnelRow[]>([]);
   // XML 抽屉：导入（可编辑 + 确定/取消）/ 查看（只读高亮 + 缩略图）
   const [xmlDrawer, setXmlDrawer] = useState<'import' | 'view' | null>(null);
@@ -620,7 +629,6 @@ const OriginalComponent = () => {
     setActiveNodeId(id);
     setActiveEdgeId(null);
     setSelectedIds([]);
-    setToast(`已添加节点：${preset.name}`);
   };
 
   /** 节点点击：连线模式下点击目标节点完成连线，否则常规选中 */
@@ -628,7 +636,6 @@ const OriginalComponent = () => {
     if (connectingFrom) {
       if (connectingFrom !== node.id) {
         setUserEdges((edges) => [...edges, { id: `ue${newIdCounter.current++}`, from: connectingFrom, to: node.id }]);
-        setToast('连接线已添加');
       }
       setConnectingFrom(null);
       return;
@@ -658,7 +665,6 @@ const OriginalComponent = () => {
     setSelectedIds((ids) => ids.filter((item) => item !== id));
     if (activeNodeId === id) setActiveNodeId('');
     setConnectingFrom(null);
-    setToast('节点已删除');
   };
 
   /** 追加节点：优先与源节点排在同一行（源节点右侧），该行已被占位时才顺延到下一行 */
@@ -696,7 +702,6 @@ const OriginalComponent = () => {
     setActiveNodeId(id);
     setActiveEdgeId(null);
     setSelectedIds([]);
-    setToast(`已追加节点：${names[type]}，并自动连接`);
   };
 
   /* 多选对齐：左 / 左右居中 / 右 / 顶 / 上下居中 / 底 */
@@ -882,6 +887,44 @@ const OriginalComponent = () => {
     }
     return points[points.length - 1];
   };
+  /** 连线几何信息：起止点、中点（悬浮方块位置）与包围盒（选中虚线框） */
+  const edgeGeometry = (pointsStr: string) => {
+    const pts = edgePoints({ points: pointsStr });
+    const xs = pts.map((p) => p.x);
+    const ys = pts.map((p) => p.y);
+    const left = Math.min(...xs);
+    const top = Math.min(...ys);
+    return {
+      start: pts[0],
+      end: pts[pts.length - 1],
+      mid: pointOnPolyline(pts, 0.5),
+      left,
+      top,
+      width: Math.max(...xs) - left,
+      height: Math.max(...ys) - top,
+    };
+  };
+  /** 连线视觉状态：悬浮显示中点蓝色方块，选中显示蓝色虚线框与端点圆点 */
+  const renderEdgeStates = (edgeId: string, pointsStr: string) => {
+    const geo = edgeGeometry(pointsStr);
+    const selected = activeEdgeId === edgeId;
+    const hovered = hoverEdgeId === edgeId && !selected;
+    if (!selected && !hovered) return null;
+    return (
+      <g className="pd-edge-state" pointerEvents="none">
+        {selected && (
+          <>
+            <rect x={geo.left - 10} y={geo.top - 10} width={geo.width + 20} height={geo.height + 20} rx={8} fill="none" stroke="#1a8cff" strokeWidth={1.5} strokeDasharray="5 4" />
+            <circle cx={geo.start.x} cy={geo.start.y} r={5} fill="#1a8cff" stroke="#fff" strokeWidth={1.5} />
+            <circle cx={geo.end.x} cy={geo.end.y} r={5} fill="#1a8cff" stroke="#fff" strokeWidth={1.5} />
+          </>
+        )}
+        {hovered && (
+          <rect x={geo.mid.x - 10} y={geo.mid.y - 4} width={20} height={8} rx={1.5} fill="#1a8cff" />
+        )}
+      </g>
+    );
+  };
 
   const flowElapsedRef = useRef(0);
   const flowPassedRef = useRef(-1);
@@ -996,7 +1039,21 @@ const OriginalComponent = () => {
   const handlePrev = () => {
     if (step === 'simulate') setStep('design');
   };
-  const handleSave = () => setToast('流程已保存');
+  const handleSave = () => setSaveConfirmOpen(true);
+  const handleConfirmSave = (mode: 'new' | 'replace') => {
+    try {
+      sessionStorage.setItem('process-designer-save', JSON.stringify({
+        modelId,
+        modelName,
+        mode,
+        time: formatSaveTime(),
+      }));
+    } catch {
+      // sessionStorage 不可用时仅做页面跳转
+    }
+    setSaveConfirmOpen(false);
+    window.location.href = '/prototypes/process-management.html';
+  };
   const handleRunSim = () => startFlow();
   const handleStopSim = () => { setSimulating(false); setToast('模拟已暂停'); };
   /** 开始/暂停：运行中点击暂停（保留进度）；暂停后继续，已跑完则从头重新运行 */
@@ -1285,8 +1342,8 @@ const OriginalComponent = () => {
                         <polyline
                           points={edge.points}
                           fill="none"
-                          stroke={activeEdgeId === edge.id ? '#1a73e8' : '#1a2943'}
-                          strokeWidth={activeEdgeId === edge.id ? 2.5 : 1.5}
+                          stroke="#1a2943"
+                          strokeWidth={1.5}
                           markerEnd="url(#pd-arrow)"
                         />
                         <polyline
@@ -1296,9 +1353,12 @@ const OriginalComponent = () => {
                           stroke="transparent"
                           strokeWidth={14}
                           style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
+                          onMouseEnter={() => setHoverEdgeId(edge.id)}
+                          onMouseLeave={() => setHoverEdgeId((cur) => (cur === edge.id ? null : cur))}
                           onMouseDown={(event) => event.stopPropagation()}
                           onClick={(event) => { event.stopPropagation(); selectEdge(edge.id); }}
                         />
+                        {renderEdgeStates(edge.id, edge.points)}
                       </Fragment>
                     ))}
                     {/* 审核不通过：网关回到「实施机构提交备案」（两端节点仍在时才绘制） */}
@@ -1307,8 +1367,8 @@ const OriginalComponent = () => {
                         <polyline
                           points={loopPoints}
                           fill="none"
-                          stroke={activeEdgeId === 'de_loop' ? '#1a73e8' : '#1a2943'}
-                          strokeWidth={activeEdgeId === 'de_loop' ? 2.5 : 1.5}
+                          stroke="#1a2943"
+                          strokeWidth={1.5}
                           markerEnd="url(#pd-arrow)"
                         />
                         <polyline
@@ -1318,9 +1378,12 @@ const OriginalComponent = () => {
                           stroke="transparent"
                           strokeWidth={14}
                           style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
+                          onMouseEnter={() => setHoverEdgeId('de_loop')}
+                          onMouseLeave={() => setHoverEdgeId((cur) => (cur === 'de_loop' ? null : cur))}
                           onMouseDown={(event) => event.stopPropagation()}
                           onClick={(event) => { event.stopPropagation(); selectEdge('de_loop'); }}
                         />
+                        {renderEdgeStates('de_loop', loopPoints)}
                       </Fragment>
                     )}
                     {/* 用户新增连接线：拖入节点之间手动建立的连线 */}
@@ -1334,8 +1397,8 @@ const OriginalComponent = () => {
                           <polyline
                             points={points}
                             fill="none"
-                            stroke={activeEdgeId === edge.id ? '#1a73e8' : '#1a2943'}
-                            strokeWidth={activeEdgeId === edge.id ? 2.5 : 1.5}
+                            stroke="#1a2943"
+                            strokeWidth={1.5}
                             markerEnd="url(#pd-arrow)"
                           />
                           <polyline
@@ -1345,9 +1408,12 @@ const OriginalComponent = () => {
                             stroke="transparent"
                             strokeWidth={14}
                             style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
+                            onMouseEnter={() => setHoverEdgeId(edge.id)}
+                            onMouseLeave={() => setHoverEdgeId((cur) => (cur === edge.id ? null : cur))}
                             onMouseDown={(event) => event.stopPropagation()}
                             onClick={(event) => { event.stopPropagation(); selectEdge(edge.id); }}
                           />
+                          {renderEdgeStates(edge.id, points)}
                         </Fragment>
                       );
                     })}
@@ -1438,6 +1504,13 @@ const OriginalComponent = () => {
                       onClick={() => handleNodeClick(n)}
                     >
                       {renderNodeBody(n)}
+                      {(activeNodeId === n.id || selectedIds.includes(n.id)) && (
+                        <span
+                          className={'pd-node-select-box' + (n.type === 'task' ? ' pd-node-select-box-task' : '')}
+                          style={{ width: nodeSize(n).w + 16, height: nodeSize(n).h + 16 }}
+                          aria-hidden="true"
+                        />
+                      )}
                       {n.warn && <span className="pd-node-badge">!</span>}
                       {n.custom && !hasConnection(n.id) && (
                         <span className="pd-node-x" tabIndex={0} aria-label="元素缺少连接">
@@ -1828,6 +1901,26 @@ const OriginalComponent = () => {
           )}
         </div>
       </div>
+
+      {saveConfirmOpen && (
+        <div className="pd-modal-mask" onClick={() => setSaveConfirmOpen(false)}>
+          <div className="pd-confirm-modal" role="dialog" aria-modal="true" aria-label="保存提示" onClick={(event) => event.stopPropagation()}>
+            <div className="pd-confirm-head">
+              <span>保存提示</span>
+              <button type="button" className="pd-modal-close" onClick={() => setSaveConfirmOpen(false)} aria-label="关闭"><X size={16} /></button>
+            </div>
+            <div className="pd-confirm-body">
+              <AlertTriangle size={20} className="pd-confirm-icon" aria-hidden="true" />
+              <span>是否将本次修改保存为新版本？选择“替换当前版本”后将直接覆盖且不可恢复。</span>
+            </div>
+            <div className="pd-confirm-foot">
+              <button type="button" className="pd-btn-plain" onClick={() => setSaveConfirmOpen(false)}>取消</button>
+              <button type="button" className="pd-btn-plain" onClick={() => handleConfirmSave('replace')}>替换当前版本</button>
+              <button type="button" className="pd-btn-primary" onClick={() => handleConfirmSave('new')}>保存为新版本</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {personnelModal && (
         <div className="pd-modal-mask" onClick={closePersonnel}>

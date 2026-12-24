@@ -8,6 +8,7 @@
 import { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import Layout from '../../common/Layout';
+import RegionCascader from '../../common/RegionCascader';
 import PasswordGuard from '../../common/PasswordGuard';
 import specContent from './spec.md?raw';
 import changeLogContent from './change.md?raw';
@@ -20,6 +21,7 @@ const CATALOG_SOURCES: CatalogSource[] = ['授权运营平台', '资源登记平
 interface CatalogRecord {
   id: number;
   name: string;
+  region: string;
   provider: string;
   source: CatalogSource[];
   domain: string;
@@ -30,12 +32,12 @@ interface CatalogRecord {
 }
 
 const SEED_RECORDS: CatalogRecord[] = [
-  { id: 1, name: '221', provider: '湖南省卫生健康委统计信息中心', source: ['授权运营平台'], domain: '卫生健康', description: '医院基础信息登记数据，包含机构名称、等级、地址等基础属性。', updateTime: '2026-08-25 09:43:01' },
-  { id: 2, name: '测试0321-5', provider: '湖南省卫生健康委统计信息中心', source: ['授权运营平台', '政务数据目录'], domain: '卫生健康', description: '公共卫生应急资源数据，用于疾控和应急指挥场景。', updateTime: '2026-08-21 16:50:01' },
-  { id: 3, name: '测试0321-3', provider: '湖南省卫生健康委统计信息中心', source: ['政务数据目录'], domain: '卫生健康', description: '基层医疗机构人员花名册数据。', updateTime: '2026-08-21 16:09:01' },
-  { id: 4, name: '测试0321-1', provider: '湖南省卫生健康委统计信息中心', source: ['授权运营平台'], domain: '卫生健康', description: '处方流转与药品使用情况统计数据。', updateTime: '2026-08-21 15:25:03' },
-  { id: 5, name: '测试武源0321-1', provider: '天融机构交通局', source: ['授权运营平台'], domain: '交通运输', description: '城市公共交通线路与车辆基础信息数据。', updateTime: '2026-08-21 14:40:01' },
-  { id: 6, name: '长沙市开福区金融资源0729-4', provider: '长沙市开福区金融服务中心·工会委员会', source: ['授权运营平台'], domain: '金融服务', description: '区域金融机构名录及行业分类数据。', updateTime: '2026-07-29 17:27:01' },
+  { id: 1, name: '221', region: '省本级', provider: '湖南省卫生健康委统计信息中心', source: ['授权运营平台'], domain: '卫生健康', description: '医院基础信息登记数据，包含机构名称、等级、地址等基础属性。', updateTime: '2026-08-25 09:43:01' },
+  { id: 2, name: '测试0321-5', region: '省本级', provider: '湖南省卫生健康委统计信息中心', source: ['授权运营平台', '政务数据目录'], domain: '卫生健康', description: '公共卫生应急资源数据，用于疾控和应急指挥场景。', updateTime: '2026-08-21 16:50:01' },
+  { id: 3, name: '测试0321-3', region: '省本级', provider: '湖南省卫生健康委统计信息中心', source: ['政务数据目录'], domain: '卫生健康', description: '基层医疗机构人员花名册数据。', updateTime: '2026-08-21 16:09:01' },
+  { id: 4, name: '测试0321-1', region: '省本级', provider: '湖南省卫生健康委统计信息中心', source: ['授权运营平台'], domain: '卫生健康', description: '处方流转与药品使用情况统计数据。', updateTime: '2026-08-21 15:25:03' },
+  { id: 5, name: '测试武源0321-1', region: '长沙市', provider: '天融机构交通局', source: ['授权运营平台'], domain: '交通运输', description: '城市公共交通线路与车辆基础信息数据。', updateTime: '2026-08-21 14:40:01' },
+  { id: 6, name: '长沙市开福区金融资源0729-4', region: '开福区', provider: '长沙市开福区金融服务中心·工会委员会', source: ['授权运营平台'], domain: '金融服务', description: '区域金融机构名录及行业分类数据。', updateTime: '2026-07-29 17:27:01' },
 ];
 
 // 信息项（与「数据资源目录」列表查看弹窗使用的结构一致）
@@ -121,7 +123,7 @@ const ResourceDetailModal = ({ item, onClose }: { item: CatalogRecord; onClose: 
                   <tr><th>资源格式</th><td>xls</td><th>数据来源</th><td>原始取得</td></tr>
                   <tr><th>更新频率</th><td>每日</td><th>覆盖时间范围</th><td>2026-5-24 — 至今</td></tr>
                   <tr><th>地域分类</th><td>湖南省</td><th>审核状态</th><td>{blank(item.reviewStatus)}</td></tr>
-                  <tr><th>领域名称</th><td>医疗健康</td><th>所属地域</th><td>省本级</td></tr>
+                  <tr><th>领域名称</th><td>医疗健康</td><th>所属地域</th><td>{blank(item.region)}</td></tr>
                   <tr><th>数据源挂载状态</th><td colSpan={3}>{blank(item.mountStatus)}</td></tr>
                   <tr><th>资源摘要</th><td colSpan={3}>基础数据资源，用于支撑公共卫生服务、医疗机构管理及相关业务分析。</td></tr>
                 </tbody></table>
@@ -208,6 +210,7 @@ const ProofModal = ({ item, onClose }: { item: CatalogRecord; onClose: () => voi
 );
 
 const OriginalComponent = () => {
+  const [regionValue, setRegionValue] = useState('');
   const [nameKeyword, setNameKeyword] = useState('');
   const [providerKeyword, setProviderKeyword] = useState('');
   const [sourceValue, setSourceValue] = useState('');
@@ -220,6 +223,7 @@ const OriginalComponent = () => {
 
   const filtered = useMemo(() => {
     return SEED_RECORDS.filter(item => {
+      if (regionValue && item.region !== regionValue) return false;
       if (nameKeyword && !item.name.includes(nameKeyword)) return false;
       if (providerKeyword && !item.provider.includes(providerKeyword)) return false;
       if (sourceValue && !item.source.includes(sourceValue as CatalogSource)) return false;
@@ -227,7 +231,7 @@ const OriginalComponent = () => {
       if (updateEnd && item.updateTime.slice(0, 10) > updateEnd) return false;
       return true;
     });
-  }, [nameKeyword, providerKeyword, sourceValue, updateStart, updateEnd]);
+  }, [regionValue, nameKeyword, providerKeyword, sourceValue, updateStart, updateEnd]);
 
   const stats = useMemo(() => {
     const providerSet = new Set(filtered.map(item => item.provider));
@@ -248,6 +252,7 @@ const OriginalComponent = () => {
   };
 
   const handleReset = () => {
+    setRegionValue('');
     setNameKeyword('');
     setProviderKeyword('');
     setSourceValue('');
@@ -306,6 +311,7 @@ const OriginalComponent = () => {
       </section>
 
       <section className="filter-section">
+        <RegionCascader value={regionValue} onChange={setRegionValue} />
         <div className="filter-item">
           <label>资源名称</label>
           <input type="text" placeholder="请输入" value={nameKeyword} onChange={e => setNameKeyword(e.target.value)} />
@@ -348,6 +354,7 @@ const OriginalComponent = () => {
           <table className="data-table ucq-table">
             <colgroup>
               <col className="ucq-col-index" />
+              <col className="ucq-col-region" />
               <col className="ucq-col-name" />
               <col className="ucq-col-provider" />
               <col className="ucq-col-source" />
@@ -357,6 +364,7 @@ const OriginalComponent = () => {
             <thead>
               <tr>
                 <th>序号</th>
+                <th>所属地域</th>
                 <th>资源名称</th>
                 <th>资源持有方</th>
                 <th>目录来源</th>
@@ -367,12 +375,13 @@ const OriginalComponent = () => {
             <tbody>
               {pagedRows.length === 0 ? (
                 <tr className="ucq-empty-row">
-                  <td colSpan={6}>暂无数据</td>
+                  <td colSpan={7}>暂无数据</td>
                 </tr>
               ) : (
                 pagedRows.map((item, idx) => (
                   <tr key={item.id}>
                     <td>{(safePage - 1) * pageSize + idx + 1}</td>
+                    <td>{item.region}</td>
                     <td className="ucq-cell-ellipsis" title={item.name}>{item.name}</td>
                     <td className="ucq-cell-ellipsis" title={item.provider}>{item.provider}</td>
                     <td>{item.source.join('、')}</td>
